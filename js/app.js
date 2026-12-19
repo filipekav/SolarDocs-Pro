@@ -43,9 +43,15 @@ document.addEventListener('DOMContentLoaded', () => {
     const activeProjectPaymentBadge = document.getElementById('activeProjectPaymentBadge');
     const statusFiltersBar = document.getElementById('statusFiltersBar');
     const paymentFiltersBar = document.getElementById('paymentFiltersBar');
+    const companyFiltersBar = document.getElementById('companyFiltersBar');
+    const companySummaryContainer = document.getElementById('companySummaryContainer');
+    const selectEmpresaProjeto = document.getElementById('selectEmpresaProjeto');
+    const newProjectCompanyGroup = document.getElementById('newProjectCompanyGroup');
+    const newProjectCompanySelect = document.getElementById('newProjectCompanySelect');
     const btnTestSolicitacaoLink = document.getElementById('btnTestSolicitacaoLink');
     let selectedStatusFilter = 'all';
     let selectedPayFilter = 'all';
+    let selectedCompanyFilter = 'all';
 
     const autoSaveIndicator = document.getElementById('autoSaveIndicator');
     const btnDiagrama = document.getElementById('btnDiagrama');
@@ -93,6 +99,7 @@ document.addEventListener('DOMContentLoaded', () => {
             showToast('Projeto não encontrado!', 'error');
             return;
         }
+        if (typeof populateCompanySelects === 'function') populateCompanySelects();
 
         activeProjectId = project.id;
         ProjectStorage.setActiveId(project.id);
@@ -225,8 +232,109 @@ document.addEventListener('DOMContentLoaded', () => {
         return isNaN(num) ? 0 : num;
     }
 
+    function calcularValorPadraoProjeto(data) {
+        let totalKw = 0;
+        if (typeof calcularPotenciaNominalInversor === 'function') {
+            const calc = calcularPotenciaNominalInversor(data || {});
+            totalKw = calc ? calc.totalKw : 0;
+        } else {
+            const invPot = parseFloat(String((data && data.inversorPotencia) || 0).replace(',', '.')) || 0;
+            const invQtd = parseInt((data && data.inversorQtd) || 1, 10) || 1;
+            totalKw = (invPot * invQtd) / 1000;
+        }
+        return totalKw > 10 ? '100,00' : '50,00';
+    }
+
     function renderDashboard() {
         const allProjects = ProjectStorage.getAll();
+        const allCompanies = (typeof CompanyStorage !== 'undefined') ? CompanyStorage.getAll() : [];
+        const companyMap = {};
+        allCompanies.forEach(c => { companyMap[c.id] = c; });
+
+        // Contagem e resumo financeiro por empresa (sempre sobre todos os projetos)
+        const companyStats = {};
+        allCompanies.forEach(c => {
+            companyStats[c.id] = { company: c, count: 0, recebido: 0, aReceber: 0 };
+        });
+
+        allProjects.forEach(p => {
+            const empId = p.data?.empresaId || 'emp_nova_energy';
+            if (!companyStats[empId]) {
+                companyStats[empId] = {
+                    company: { id: empId, nomeCurto: p.data?.empresaNome || 'Outra', cor: '#64748b' },
+                    count: 0, recebido: 0, aReceber: 0
+                };
+            }
+            companyStats[empId].count++;
+            const payCfg = getPaymentConfig(p.data?.statusPagamento || 'Pendente');
+            const valor = parseCurrency(p.data?.valorProjeto);
+            if (payCfg.key === 'pago') {
+                companyStats[empId].recebido += valor;
+            } else if (payCfg.key === 'parcial') {
+                companyStats[empId].recebido += valor * 0.5;
+                companyStats[empId].aReceber += valor * 0.5;
+            } else {
+                companyStats[empId].aReceber += valor;
+            }
+        });
+
+        // Renderiza barra de filtros de Empresa
+        if (companyFiltersBar) {
+            const btnsHtml = [
+                `<button type="button" class="status-filter-btn ${selectedCompanyFilter === 'all' ? 'active' : ''}" data-company="all">🏢 Todas <span class="filter-count">${allProjects.length}</span></button>`
+            ];
+            Object.values(companyStats).forEach(st => {
+                const isActive = selectedCompanyFilter === st.company.id;
+                btnsHtml.push(`
+                    <button type="button" class="status-filter-btn ${isActive ? 'active' : ''}" data-company="${st.company.id}">
+                        <span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${st.company.cor || '#2563eb'};margin-right:4px;"></span>
+                        ${escapeHTML(st.company.nomeCurto)}
+                        <span class="filter-count">${st.count}</span>
+                    </button>
+                `);
+            });
+            companyFiltersBar.innerHTML = btnsHtml.join('');
+            companyFiltersBar.querySelectorAll('button[data-company]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    selectedCompanyFilter = btn.getAttribute('data-company');
+                    renderDashboard();
+                });
+            });
+        }
+
+        // Renderiza Resumo Financeiro por Empresa
+        if (companySummaryContainer) {
+            const cardsHtml = Object.values(companyStats).map(st => {
+                const isSelected = selectedCompanyFilter === st.company.id;
+                const recFmt = st.recebido.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+                const aRecFmt = st.aReceber.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+                return `
+                    <div class="company-summary-card" data-company-card="${st.company.id}" style="background: #fff; border: ${isSelected ? '2px solid ' + (st.company.cor || '#2563eb') : '1px solid #e2e8f0'}; border-left: 4px solid ${st.company.cor || '#2563eb'}; border-radius: 8px; padding: 0.7rem 0.9rem; cursor: pointer; transition: box-shadow 0.15s; box-shadow: ${isSelected ? '0 2px 8px rgba(37,99,235,0.15)' : '0 1px 2px rgba(0,0,0,0.04)'};">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem;">
+                            <strong style="font-size: 0.9rem; color: #0f172a;">🏢 ${escapeHTML(st.company.nomeCurto)}</strong>
+                            <span style="font-size: 0.75rem; background: #f1f5f9; color: #475569; padding: 2px 7px; border-radius: 99px; font-weight: 600;">${st.count} ${st.count === 1 ? 'proj.' : 'projs.'}</span>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; font-size: 0.8rem;">
+                            <span style="color: #15803d; font-weight: 600;">✅ ${recFmt}</span>
+                            <span style="color: #b45309; font-weight: 600;">⏳ ${aRecFmt}</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            companySummaryContainer.innerHTML = cardsHtml;
+            companySummaryContainer.querySelectorAll('[data-company-card]').forEach(card => {
+                card.addEventListener('click', () => {
+                    const cid = card.getAttribute('data-company-card');
+                    selectedCompanyFilter = (selectedCompanyFilter === cid) ? 'all' : cid;
+                    renderDashboard();
+                });
+            });
+        }
+
+        // Projetos do escopo da empresa selecionada (para KPIs e contadores de status/pagamento)
+        const companyScopedProjects = selectedCompanyFilter === 'all'
+            ? allProjects
+            : allProjects.filter(p => (p.data?.empresaId || 'emp_nova_energy') === selectedCompanyFilter);
 
         // Atualiza KPIs e contadores de status do topo
         let totalPower = 0;
@@ -234,7 +342,7 @@ document.addEventListener('DOMContentLoaded', () => {
         let totalRecebido = 0;
 
         const statusCounts = {
-            all: allProjects.length,
+            all: companyScopedProjects.length,
             pendente: 0,
             enviado: 0,
             aprovado: 0,
@@ -242,13 +350,13 @@ document.addEventListener('DOMContentLoaded', () => {
             concluido: 0
         };
         const payCounts = {
-            all: allProjects.length,
+            all: companyScopedProjects.length,
             pago: 0,
             pendente: 0,
             parcial: 0
         };
 
-        allProjects.forEach(p => {
+        companyScopedProjects.forEach(p => {
             const pot = parseFloat(p.data?.potenciaSistema || p.data?.potencia || 0);
             if (!isNaN(pot)) totalPower += pot;
 
@@ -273,7 +381,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
 
-        metricTotalProjects.textContent = allProjects.length;
+        metricTotalProjects.textContent = companyScopedProjects.length;
         metricTotalPower.textContent = `${totalPower.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kWp`;
         if (metricTotalAReceber) {
             metricTotalAReceber.textContent = totalAReceber.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -308,7 +416,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // Filtragem por busca e por status selecionado
         const query = searchQuery.trim().toLowerCase();
-        const filteredProjects = allProjects.filter(p => {
+        const filteredProjects = companyScopedProjects.filter(p => {
             const stCfg = getStatusConfig(p.data?.statusProjeto || 'Envio Pendente');
             if (selectedStatusFilter !== 'all' && stCfg.key !== selectedStatusFilter) {
                 return false;
@@ -365,11 +473,18 @@ document.addEventListener('DOMContentLoaded', () => {
             const solicitacaoLink = data.solicitacaoLink ? String(data.solicitacaoLink).trim() : '';
             const valorProjeto = data.valorProjeto ? String(data.valorProjeto).trim() : '';
             const formaPagamento = data.formaPagamento ? String(data.formaPagamento).trim() : '';
+            const empObj = companyMap[data.empresaId || 'emp_nova_energy'] || { nomeCurto: data.empresaNome || 'Nova Energy', cor: '#2563eb' };
 
             return `
                 <div class="project-card" data-id="${proj.id}">
                     <div class="project-card-header">
                         <div class="project-card-title-box">
+                            <div style="margin-bottom: 0.25rem;">
+                                <span style="display: inline-flex; align-items: center; gap: 4px; font-size: 0.72rem; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: ${empObj.cor}18; color: ${empObj.cor}; border: 1px solid ${empObj.cor}40;">
+                                    <span style="width: 7px; height: 7px; border-radius: 50%; background: ${empObj.cor};"></span>
+                                    ${escapeHTML(empObj.nomeCurto)}
+                                </span>
+                            </div>
                             <h3 class="project-card-title" title="${escapeHTML(proj.nome)}">${escapeHTML(proj.nome)}</h3>
                             <p class="project-card-client" title="${escapeHTML(cliente)}">👤 ${escapeHTML(cliente)}</p>
                         </div>
@@ -528,8 +643,20 @@ document.addEventListener('DOMContentLoaded', () => {
     // AUTO-SAVE E GERENCIAMENTO DE FORMULÁRIO
     // =========================================================================
 
-    function handleFormChange() {
+    function handleFormChange(e) {
         if (!activeProjectId) return;
+
+        // Atualiza valor padrão do projeto (R$ 50 até 10kW / R$ 100 acima de 10kW) quando potência do inversor mudar
+        if (e && e.target && (e.target.name === 'inversorPotencia' || e.target.name === 'inversorQtd')) {
+            const elValor = document.getElementById('inputValorProjeto');
+            if (elValor) {
+                const atual = elValor.value.trim();
+                if (!atual || atual === '50,00' || atual === '100,00' || atual === '50' || atual === '100') {
+                    const tmpData = getFormData();
+                    elValor.value = calcularValorPadraoProjeto(tmpData);
+                }
+            }
+        }
 
         // Atualiza status para 'Salvando...'
         autoSaveIndicator.textContent = '● Salvando...';
@@ -839,11 +966,17 @@ document.addEventListener('DOMContentLoaded', () => {
             projectNameInput.value = '';
             projectNameInput.placeholder = 'Ex: Residência Sr. Carlos - 8.5 kWp';
             btnConfirmProjectName.textContent = 'Criar e Abrir';
+            if (newProjectCompanyGroup) newProjectCompanyGroup.style.display = 'block';
+            if (typeof populateCompanySelects === 'function') populateCompanySelects();
+            if (newProjectCompanySelect && selectedCompanyFilter !== 'all') {
+                newProjectCompanySelect.value = selectedCompanyFilter;
+            }
         } else {
             const project = ProjectStorage.getById(activeProjectId);
             modalProjectNameTitle.textContent = 'Renomear Projeto';
             projectNameInput.value = project ? project.nome : '';
             btnConfirmProjectName.textContent = 'Salvar Nome';
+            if (newProjectCompanyGroup) newProjectCompanyGroup.style.display = 'none';
         }
         modalProjectName.style.display = 'flex';
         setTimeout(() => projectNameInput.focus(), 50);
@@ -863,7 +996,24 @@ document.addEventListener('DOMContentLoaded', () => {
         btnConfirmProjectName.addEventListener('click', () => {
             const name = projectNameInput.value.trim();
             if (modalMode === 'create') {
+                const chosenEmpId = (newProjectCompanySelect && newProjectCompanySelect.value) ? newProjectCompanySelect.value : 'emp_nova_energy';
+                const emp = (typeof CompanyStorage !== 'undefined') ? CompanyStorage.getById(chosenEmpId) : null;
                 const newProject = ProjectStorage.create(name || 'Novo Projeto Solar');
+                if (emp && newProject && newProject.data) {
+                    newProject.data.empresaId = emp.id;
+                    newProject.data.empresaNome = emp.empresaNome || '';
+                    newProject.data.empresaCnpj = emp.empresaCnpj || '';
+                    newProject.data.cidadeDoc = emp.cidadeDoc || '';
+                    newProject.data.empresaEndereco = emp.empresaEndereco || '';
+                    newProject.data.tecnicoNome = emp.tecnicoNome || '';
+                    newProject.data.tecnicoCpf = emp.tecnicoCpf || '';
+                    newProject.data.tecnicoRegistro = emp.tecnicoRegistro || '';
+                    newProject.data.logoEmpresa = emp.logoEmpresa || null;
+                }
+                if (newProject && newProject.data) {
+                    newProject.data.valorProjeto = calcularValorPadraoProjeto(newProject.data);
+                    ProjectStorage.save(newProject);
+                }
                 closeProjectNameModal();
                 openProject(newProject.id);
                 showToast('Novo projeto criado!', 'success');
@@ -1311,6 +1461,213 @@ document.addEventListener('DOMContentLoaded', () => {
             .replace(/'/g, '&#039;');
     }
 
+    // =========================================================================
+    // GERENCIAMENTO DE EMPRESAS PARCEIRAS (CADASTRO E SELEÇÃO)
+    // =========================================================================
+
+    const modalManageCompanies = document.getElementById('modalManageCompanies');
+    const btnManageCompanies = document.getElementById('btnManageCompanies');
+    const btnOpenCompaniesFromEditor = document.getElementById('btnOpenCompaniesFromEditor');
+    const btnCloseCompaniesModal = document.getElementById('btnCloseCompaniesModal');
+    const btnCloseCompaniesFooter = document.getElementById('btnCloseCompaniesFooter');
+    const companiesListContainer = document.getElementById('companiesListContainer');
+    const btnNewCompanyForm = document.getElementById('btnNewCompanyForm');
+    const companyForm = document.getElementById('companyForm');
+    const companyFormTitle = document.getElementById('companyFormTitle');
+    const btnCancelCompanyForm = document.getElementById('btnCancelCompanyForm');
+    const compLogoInput = document.getElementById('compLogoInput');
+    const compLogoPreview = document.getElementById('compLogoPreview');
+    const btnCompSelectLogo = document.getElementById('btnCompSelectLogo');
+    const btnCompRemoveLogo = document.getElementById('btnCompRemoveLogo');
+    let currentCompLogoBase64 = null;
+
+    function populateCompanySelects() {
+        if (typeof CompanyStorage === 'undefined') return;
+        const companies = CompanyStorage.getAll();
+        const optionsHtml = companies.map(c =>
+            `<option value="${c.id}">${escapeHTML(c.nomeCurto)} — ${escapeHTML(c.empresaNome)}</option>`
+        ).join('');
+
+        if (selectEmpresaProjeto) {
+            const prev = selectEmpresaProjeto.value;
+            selectEmpresaProjeto.innerHTML = optionsHtml;
+            if (prev && companies.some(c => c.id === prev)) selectEmpresaProjeto.value = prev;
+        }
+        if (newProjectCompanySelect) {
+            const prev = newProjectCompanySelect.value;
+            newProjectCompanySelect.innerHTML = optionsHtml;
+            if (prev && companies.some(c => c.id === prev)) newProjectCompanySelect.value = prev;
+        }
+    }
+
+    function applyCompanyToForm(companyId) {
+        if (typeof CompanyStorage === 'undefined' || !docForm) return;
+        const emp = CompanyStorage.getById(companyId);
+        if (!emp) return;
+
+        const map = {
+            empresaNome: emp.empresaNome || '',
+            empresaCnpj: emp.empresaCnpj || '',
+            cidadeDoc: emp.cidadeDoc || '',
+            empresaEndereco: emp.empresaEndereco || '',
+            tecnicoNome: emp.tecnicoNome || '',
+            tecnicoCpf: emp.tecnicoCpf || '',
+            tecnicoRegistro: emp.tecnicoRegistro || '',
+            logoEmpresa: emp.logoEmpresa || ''
+        };
+
+        Object.keys(map).forEach(k => {
+            const el = docForm.querySelector(`[name="${k}"]`);
+            if (el) el.value = map[k];
+        });
+
+        updateImageUploadPreviews(getFormData());
+        handleFormChange();
+        showToast(`Dados da empresa "${emp.nomeCurto}" aplicados ao projeto!`, 'success');
+    }
+
+    if (selectEmpresaProjeto) {
+        selectEmpresaProjeto.addEventListener('change', (e) => {
+            applyCompanyToForm(e.target.value);
+        });
+    }
+
+    function renderCompaniesList() {
+        if (!companiesListContainer || typeof CompanyStorage === 'undefined') return;
+        const companies = CompanyStorage.getAll();
+        companiesListContainer.innerHTML = companies.map(c => `
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:0.75rem; padding:0.6rem 0.75rem; background:#fff; border:1px solid #e2e8f0; border-left: 4px solid ${c.cor || '#2563eb'}; border-radius:6px;">
+                <div style="min-width:0;">
+                    <div style="font-weight:700; font-size:0.9rem; color:#0f172a;">
+                        ${escapeHTML(c.nomeCurto)}
+                        <span style="font-weight:400; font-size:0.8rem; color:#64748b;">(${escapeHTML(c.empresaNome)})</span>
+                    </div>
+                    <div style="font-size:0.78rem; color:#475569;">
+                        CNPJ: ${escapeHTML(c.empresaCnpj || '---')} | Téc.: ${escapeHTML(c.tecnicoNome || '---')} ${c.logoEmpresa ? '| 🖼️ Com Logo' : ''}
+                    </div>
+                </div>
+                <div style="display:flex; gap:0.35rem; flex-shrink:0;">
+                    <button type="button" class="btn btn-sm btn-secondary btn-edit-company" data-id="${c.id}">✏️ Editar</button>
+                    ${companies.length > 1 ? `<button type="button" class="btn btn-sm btn-danger btn-del-company" data-id="${c.id}">🗑️</button>` : ''}
+                </div>
+            </div>
+        `).join('');
+
+        companiesListContainer.querySelectorAll('.btn-edit-company').forEach(btn => {
+            btn.addEventListener('click', () => openCompanyForm(btn.getAttribute('data-id')));
+        });
+        companiesListContainer.querySelectorAll('.btn-del-company').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const cid = btn.getAttribute('data-id');
+                if (confirm('Deseja realmente excluir esta empresa? Os projetos já criados continuarão salvos.')) {
+                    CompanyStorage.delete(cid);
+                    if (selectedCompanyFilter === cid) selectedCompanyFilter = 'all';
+                    renderCompaniesList();
+                    populateCompanySelects();
+                    renderDashboard();
+                    showToast('Empresa removida.', 'info');
+                }
+            });
+        });
+    }
+
+    function openCompanyForm(companyId = null) {
+        if (!companyForm) return;
+        const emp = companyId ? CompanyStorage.getById(companyId) : null;
+        companyFormTitle.textContent = emp ? `Editar Empresa: ${emp.nomeCurto}` : 'Cadastrar Nova Empresa';
+        document.getElementById('compId').value = emp ? emp.id : '';
+        document.getElementById('compNomeCurto').value = emp ? (emp.nomeCurto || '') : '';
+        document.getElementById('compCor').value = emp ? (emp.cor || '#2563eb') : '#10b981';
+        document.getElementById('compEmpresaNome').value = emp ? (emp.empresaNome || '') : '';
+        document.getElementById('compEmpresaCnpj').value = emp ? (emp.empresaCnpj || '') : '';
+        document.getElementById('compCidadeDoc').value = emp ? (emp.cidadeDoc || '') : 'Pacajus - CE';
+        document.getElementById('compEmpresaEndereco').value = emp ? (emp.empresaEndereco || '') : '';
+        document.getElementById('compTecnicoNome').value = emp ? (emp.tecnicoNome || '') : 'TEC. JESUS ITHALO';
+        document.getElementById('compTecnicoCpf').value = emp ? (emp.tecnicoCpf || '') : '104.152.573-79';
+        document.getElementById('compTecnicoRegistro').value = emp ? (emp.tecnicoRegistro || '') : '2605536652';
+
+        currentCompLogoBase64 = emp ? (emp.logoEmpresa || null) : null;
+        if (currentCompLogoBase64 && compLogoPreview) {
+            compLogoPreview.src = currentCompLogoBase64;
+            compLogoPreview.style.display = 'block';
+            if (btnCompRemoveLogo) btnCompRemoveLogo.style.display = 'inline-flex';
+        } else if (compLogoPreview) {
+            compLogoPreview.src = '';
+            compLogoPreview.style.display = 'none';
+            if (btnCompRemoveLogo) btnCompRemoveLogo.style.display = 'none';
+        }
+
+        companyForm.style.display = 'block';
+    }
+
+    function openCompaniesModal() {
+        if (!modalManageCompanies) return;
+        renderCompaniesList();
+        if (companyForm) companyForm.style.display = 'none';
+        modalManageCompanies.style.display = 'flex';
+    }
+
+    function closeCompaniesModal() {
+        if (modalManageCompanies) modalManageCompanies.style.display = 'none';
+    }
+
+    if (btnManageCompanies) btnManageCompanies.addEventListener('click', openCompaniesModal);
+    if (btnOpenCompaniesFromEditor) btnOpenCompaniesFromEditor.addEventListener('click', openCompaniesModal);
+    if (btnCloseCompaniesModal) btnCloseCompaniesModal.addEventListener('click', closeCompaniesModal);
+    if (btnCloseCompaniesFooter) btnCloseCompaniesFooter.addEventListener('click', closeCompaniesModal);
+    if (btnNewCompanyForm) btnNewCompanyForm.addEventListener('click', () => openCompanyForm(null));
+    if (btnCancelCompanyForm) btnCancelCompanyForm.addEventListener('click', () => { if (companyForm) companyForm.style.display = 'none'; });
+
+    if (btnCompSelectLogo && compLogoInput) {
+        btnCompSelectLogo.addEventListener('click', () => { compLogoInput.value = ''; compLogoInput.click(); });
+        compLogoInput.addEventListener('change', (e) => {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                currentCompLogoBase64 = ev.target.result;
+                if (compLogoPreview) {
+                    compLogoPreview.src = currentCompLogoBase64;
+                    compLogoPreview.style.display = 'block';
+                }
+                if (btnCompRemoveLogo) btnCompRemoveLogo.style.display = 'inline-flex';
+            };
+            reader.readAsDataURL(file);
+        });
+    }
+
+    if (btnCompRemoveLogo) {
+        btnCompRemoveLogo.addEventListener('click', () => {
+            currentCompLogoBase64 = null;
+            if (compLogoPreview) { compLogoPreview.src = ''; compLogoPreview.style.display = 'none'; }
+            btnCompRemoveLogo.style.display = 'none';
+        });
+    }
+
+    if (companyForm) {
+        companyForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const saved = CompanyStorage.save({
+                id: document.getElementById('compId').value || undefined,
+                nomeCurto: document.getElementById('compNomeCurto').value,
+                cor: document.getElementById('compCor').value,
+                empresaNome: document.getElementById('compEmpresaNome').value,
+                empresaCnpj: document.getElementById('compEmpresaCnpj').value,
+                cidadeDoc: document.getElementById('compCidadeDoc').value,
+                empresaEndereco: document.getElementById('compEmpresaEndereco').value,
+                tecnicoNome: document.getElementById('compTecnicoNome').value,
+                tecnicoCpf: document.getElementById('compTecnicoCpf').value,
+                tecnicoRegistro: document.getElementById('compTecnicoRegistro').value,
+                logoEmpresa: currentCompLogoBase64
+            });
+            companyForm.style.display = 'none';
+            renderCompaniesList();
+            populateCompanySelects();
+            renderDashboard();
+            showToast(`Empresa "${saved.nomeCurto}" salva com sucesso!`, 'success');
+        });
+    }
+
     // Inicialização da Aplicação
     setupTabs();
     setupImageUploadHandlers();
@@ -1318,6 +1675,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Inicializa o armazenamento IndexedDB e atualiza a interface
     if (typeof ProjectStorage.init === 'function') {
         ProjectStorage.init().then(() => {
+            populateCompanySelects();
             renderDashboard();
             if (activeProjectId) {
                 const proj = ProjectStorage.getById(activeProjectId);

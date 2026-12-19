@@ -5,11 +5,27 @@
  */
 
 const STORAGE_KEY_PROJECTS = 'solar_projects_v1';
+const STORAGE_KEY_COMPANIES = 'solar_companies_v1';
 const STORAGE_KEY_ACTIVE = 'solar_active_project_id';
 const DB_NAME = 'SolarDocsDB';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE_PROJECTS = 'projects';
+const STORE_COMPANIES = 'companies';
 const STORE_META = 'meta';
+
+const DEFAULT_COMPANY_NOVA_ENERGY = {
+    id: 'emp_nova_energy',
+    nomeCurto: 'Nova Energy',
+    cor: '#2563eb',
+    empresaNome: 'Nova Energy LTDA',
+    empresaCnpj: '62.506.839/0001-53',
+    cidadeDoc: 'Pacajus - CE',
+    empresaEndereco: 'Rua Conego Eduardo Araripe, 1750, Centro, Pacajus-CE',
+    tecnicoNome: 'TEC. JESUS ITHALO',
+    tecnicoCpf: '104.152.573-79',
+    tecnicoRegistro: '2605536652',
+    logoEmpresa: null
+};
 
 const DEFAULT_PROJECT_TEMPLATE = {
     clienteNome: "MARIA MYKAELLE FREITAS ALMEIDA",
@@ -93,6 +109,7 @@ const DEFAULT_PROJECT_TEMPLATE = {
     gerOut: 820,
     gerNov: 790,
     gerDez: 770,
+    empresaId: "emp_nova_energy",
     empresaNome: "Nova Energy LTDA",
     empresaCnpj: "62.506.839/0001-53",
     empresaEndereco: "Rua Conego Eduardo Araripe, 1750, Centro, Pacajus-CE",
@@ -145,6 +162,9 @@ const IDBAdapter = {
                     if (!db.objectStoreNames.contains(STORE_PROJECTS)) {
                         db.createObjectStore(STORE_PROJECTS, { keyPath: 'id' });
                     }
+                    if (!db.objectStoreNames.contains(STORE_COMPANIES)) {
+                        db.createObjectStore(STORE_COMPANIES, { keyPath: 'id' });
+                    }
                     if (!db.objectStoreNames.contains(STORE_META)) {
                         db.createObjectStore(STORE_META, { keyPath: 'key' });
                     }
@@ -158,6 +178,57 @@ const IDBAdapter = {
             });
         }
         return this._dbPromise;
+    },
+
+    async getAllCompanies() {
+        const db = await this.getDB();
+        if (!db || !db.objectStoreNames.contains(STORE_COMPANIES)) return null;
+        return new Promise((resolve) => {
+            try {
+                const tx = db.transaction(STORE_COMPANIES, 'readonly');
+                const store = tx.objectStore(STORE_COMPANIES);
+                const req = store.getAll();
+                req.onsuccess = () => resolve(req.result || []);
+                req.onerror = () => resolve(null);
+            } catch (e) {
+                console.error('Erro getAllCompanies IDB:', e);
+                resolve(null);
+            }
+        });
+    },
+
+    async saveCompany(company) {
+        const db = await this.getDB();
+        if (!db || !db.objectStoreNames.contains(STORE_COMPANIES)) return false;
+        return new Promise((resolve) => {
+            try {
+                const tx = db.transaction(STORE_COMPANIES, 'readwrite');
+                const store = tx.objectStore(STORE_COMPANIES);
+                store.put(company);
+                tx.oncomplete = () => resolve(true);
+                tx.onerror = () => resolve(false);
+            } catch (e) {
+                console.error('Erro saveCompany IDB:', e);
+                resolve(false);
+            }
+        });
+    },
+
+    async deleteCompany(id) {
+        const db = await this.getDB();
+        if (!db || !db.objectStoreNames.contains(STORE_COMPANIES)) return false;
+        return new Promise((resolve) => {
+            try {
+                const tx = db.transaction(STORE_COMPANIES, 'readwrite');
+                const store = tx.objectStore(STORE_COMPANIES);
+                store.delete(id);
+                tx.oncomplete = () => resolve(true);
+                tx.onerror = () => resolve(false);
+            } catch (e) {
+                console.error('Erro deleteCompany IDB:', e);
+                resolve(false);
+            }
+        });
     },
 
     async getAllProjects() {
@@ -230,6 +301,123 @@ const IDBAdapter = {
 };
 
 // =========================================================================
+// CONTROLADOR DE EMPRESAS PARCEIRAS (COMPANYSTORAGE)
+// =========================================================================
+
+const CompanyStorage = {
+    _cache: [],
+    _initialized: false,
+
+    async init() {
+        if (this._initialized) return this._cache;
+
+        const idbCompanies = await IDBAdapter.getAllCompanies();
+        if (idbCompanies && idbCompanies.length > 0) {
+            this._cache = idbCompanies;
+        } else {
+            let legacy = null;
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY_COMPANIES);
+                if (raw) legacy = JSON.parse(raw);
+            } catch (e) { legacy = null; }
+
+            if (Array.isArray(legacy) && legacy.length > 0) {
+                this._cache = legacy;
+                for (const c of legacy) {
+                    await IDBAdapter.saveCompany(c);
+                }
+            } else {
+                const def = { ...DEFAULT_COMPANY_NOVA_ENERGY };
+                this._cache = [def];
+                await IDBAdapter.saveCompany(def);
+            }
+        }
+
+        // Garante que Nova Energy exista se não houver nenhuma empresa
+        if (this._cache.length === 0) {
+            const def = { ...DEFAULT_COMPANY_NOVA_ENERGY };
+            this._cache = [def];
+            await IDBAdapter.saveCompany(def);
+        }
+
+        this._initialized = true;
+        this._syncFallback();
+        return this._cache;
+    },
+
+    getAll() {
+        if (!this._initialized) {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY_COMPANIES);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed) && parsed.length > 0) {
+                        this._cache = parsed;
+                    }
+                }
+            } catch (e) { }
+            if (this._cache.length === 0) {
+                this._cache = [{ ...DEFAULT_COMPANY_NOVA_ENERGY }];
+            }
+        }
+        return [...this._cache];
+    },
+
+    getById(id) {
+        if (!id) return null;
+        return this.getAll().find(c => c.id === id) || null;
+    },
+
+    save(companyObj) {
+        const list = this.getAll();
+        const item = {
+            id: companyObj.id || ('emp_' + Date.now()),
+            nomeCurto: (companyObj.nomeCurto || companyObj.empresaNome || 'Empresa').trim(),
+            cor: companyObj.cor || '#2563eb',
+            empresaNome: (companyObj.empresaNome || '').trim(),
+            empresaCnpj: (companyObj.empresaCnpj || '').trim(),
+            cidadeDoc: (companyObj.cidadeDoc || '').trim(),
+            empresaEndereco: (companyObj.empresaEndereco || '').trim(),
+            tecnicoNome: (companyObj.tecnicoNome || '').trim(),
+            tecnicoCpf: (companyObj.tecnicoCpf || '').trim(),
+            tecnicoRegistro: (companyObj.tecnicoRegistro || '').trim(),
+            logoEmpresa: companyObj.logoEmpresa || null
+        };
+
+        const idx = list.findIndex(c => c.id === item.id);
+        if (idx >= 0) {
+            list[idx] = item;
+        } else {
+            list.push(item);
+        }
+
+        this._cache = list;
+        IDBAdapter.saveCompany(item);
+        this._syncFallback();
+        return item;
+    },
+
+    delete(id) {
+        let list = this.getAll().filter(c => c.id !== id);
+        this._cache = list;
+        IDBAdapter.deleteCompany(id);
+        this._syncFallback();
+        return true;
+    },
+
+    _syncFallback() {
+        try {
+            localStorage.setItem(STORAGE_KEY_COMPANIES, JSON.stringify(this._cache));
+        } catch (e) {
+            try {
+                const light = this._cache.map(c => ({ ...c, logoEmpresa: null }));
+                localStorage.setItem(STORAGE_KEY_COMPANIES, JSON.stringify(light));
+            } catch (err) { }
+        }
+    }
+};
+
+// =========================================================================
 // CONTROLADOR PRINCIPAL PROJECTSTORAGE
 // =========================================================================
 
@@ -265,6 +453,20 @@ const ProjectStorage = {
             } else {
                 // 3. Inicializa com o projeto modelo padrão
                 this._cache = this.initDefault();
+            }
+        }
+
+        // Inicializa empresas antes de migrar projetos
+        await CompanyStorage.init();
+
+        // Migração automática: projetos antigos sem empresaId vão para Nova Energy
+        let migratedAny = false;
+        for (const proj of this._cache) {
+            if (!proj.data) proj.data = {};
+            if (!proj.data.empresaId) {
+                proj.data.empresaId = DEFAULT_COMPANY_NOVA_ENERGY.id;
+                migratedAny = true;
+                await IDBAdapter.saveProject(proj);
             }
         }
 
@@ -427,12 +629,39 @@ const ProjectStorage = {
         if (!original) return null;
 
         const now = new Date().toISOString();
+        const clonedData = JSON.parse(JSON.stringify(original.data || {}));
+
+        // Limpa dados pessoais/localização do cliente anterior para reaproveitar equipamentos e empresa
+        clonedData.clienteNome = "";
+        clonedData.clienteCpf = "";
+        clonedData.endereco = "";
+        clonedData.numero = "";
+        clonedData.bairro = "";
+        clonedData.cidade = "";
+        clonedData.cep = "";
+        clonedData.latitude = "";
+        clonedData.longitude = "";
+        clonedData.uc = "";
+        clonedData.dataProjeto = now.split('T')[0];
+
+        // Reseta status de homologação e pagamento
+        clonedData.statusProjeto = "Envio Pendente";
+        clonedData.solicitacaoNumero = "";
+        clonedData.solicitacaoLink = "";
+        clonedData.solicitacaoData = "";
+        clonedData.solicitacaoObs = "";
+
+        clonedData.statusPagamento = "Pendente";
+        clonedData.dataPagamento = "";
+        clonedData.formaPagamento = "";
+        clonedData.obsPagamento = "";
+
         const copy = {
             id: 'proj_' + Date.now(),
-            nome: `${original.nome} (Cópia)`,
+            nome: `Novo Projeto (Cópia)`,
             criadoEm: now,
             atualizadoEm: now,
-            data: JSON.parse(JSON.stringify(original.data))
+            data: clonedData
         };
 
         const list = this.getAll();
@@ -493,13 +722,15 @@ const ProjectStorage = {
      */
     exportAllBackup() {
         const list = this.getAll();
+        const companies = CompanyStorage.getAll();
         const dateStr = new Date().toISOString().split('T')[0];
         const filename = `backup_projetos_solar_${dateStr}.json`;
         const payload = {
             app: 'SolarDocsPro',
-            version: '2.0',
+            version: '2.1',
             exportadoEm: new Date().toISOString(),
             totalProjetos: list.length,
+            empresas: companies,
             projetos: list
         };
         const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -515,6 +746,15 @@ const ProjectStorage = {
             const now = new Date().toISOString();
             let importedCount = 0;
             const list = this.getAll();
+
+            // Importa empresas se presentes no backup
+            if (parsed && Array.isArray(parsed.empresas)) {
+                for (const emp of parsed.empresas) {
+                    if (emp && (emp.empresaNome || emp.nomeCurto)) {
+                        CompanyStorage.save(emp);
+                    }
+                }
+            }
 
             let itemsToImport = [];
             if (parsed && Array.isArray(parsed.projetos)) {

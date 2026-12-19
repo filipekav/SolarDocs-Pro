@@ -62,6 +62,10 @@
                 </div>
 
                 <div class="action-buttons">
+                    <button class="btn btn-secondary" id="btnManageCompanies" title="Cadastrar e gerenciar empresas parceiras">
+                        <span class="btn-icon">🏢</span> Empresas
+                    </button>
+
                     <button class="btn btn-secondary" id="btnImportJson" title="Importar arquivo JSON de projeto">
                         <span class="btn-icon">📥</span> Importar JSON
                     </button>
@@ -77,8 +81,14 @@
                     </button>
                 </div>
 
-                <!-- Filtros Rápidos por Status de Processo e Pagamento -->
+                <!-- Filtros Rápidos por Empresa, Status de Processo e Pagamento -->
                 <div class="status-filters-container">
+                    <div class="filters-row company-filters-row">
+                        <span class="filter-group-label">Empresa:</span>
+                        <div class="company-filters-bar" id="companyFiltersBar">
+                            <!-- Populado dinamicamente pelo JS -->
+                        </div>
+                    </div>
                     <div class="filters-row">
                         <span class="filter-group-label">Processo:</span>
                         <div class="status-filters-bar" id="statusFiltersBar">
@@ -110,6 +120,11 @@
                         </div>
                     </div>
                 </div>
+            </section>
+
+            <!-- Resumo Financeiro por Empresa -->
+            <section class="company-summary-section" id="companySummarySection" style="margin-bottom: 1.25rem;">
+                <div id="companySummaryContainer" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.75rem;"></div>
             </section>
 
             <!-- Grid de Listagem de Projetos -->
@@ -558,6 +573,21 @@
                     <div class="tab-content" id="empresa">
                         <h2>Dados da Empresa e Responsável Técnico</h2>
                         <div class="grid-2">
+                            <div class="full-width" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.75rem; margin-bottom: 0.5rem;">
+                                <label style="margin: 0; font-weight: 600; color: #1e293b;">Empresa Parceira (Pré-configurada)
+                                    <div style="display: flex; gap: 0.5rem; margin-top: 0.35rem;">
+                                        <select name="empresaId" id="selectEmpresaProjeto" style="flex: 1;">
+                                            <option value="emp_nova_energy">Nova Energy LTDA</option>
+                                        </select>
+                                        <button type="button" class="btn btn-secondary btn-sm" id="btnOpenCompaniesFromEditor" title="Cadastrar ou editar empresas">
+                                            🏢 Gerenciar
+                                        </button>
+                                    </div>
+                                </label>
+                                <p style="margin: 0.35rem 0 0; font-size: 0.78rem; color: #64748b;">
+                                    Ao selecionar uma empresa, todos os dados abaixo e o logotipo são preenchidos automaticamente.
+                                </p>
+                            </div>
                             <label class="full-width">Nome da Empresa <input type="text" name="empresaNome"
                                     value="Nova Energy LTDA"></label>
                             <label>CNPJ da Empresa <input type="text" name="empresaCnpj"
@@ -729,11 +759,86 @@
                 <label for="projectNameInput" class="modal-label">Nome do Projeto ou Identificação:</label>
                 <input type="text" id="projectNameInput" class="modal-input"
                     placeholder="Ex: Residência Sr. Carlos - 8.5 kWp" autocomplete="off">
+                <div id="newProjectCompanyGroup" style="margin-top: 0.85rem;">
+                    <label for="newProjectCompanySelect" class="modal-label">Empresa Parceira:</label>
+                    <select id="newProjectCompanySelect" class="modal-input"></select>
+                </div>
                 <p class="modal-hint">Você poderá preencher todos os dados técnicos na próxima tela.</p>
             </div>
             <div class="modal-footer">
                 <button class="btn btn-secondary" id="btnCancelProjectName">Cancelar</button>
                 <button class="btn btn-primary" id="btnConfirmProjectName">Salvar e Abrir</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Gerenciar Empresas Parceiras -->
+    <div class="modal-backdrop" id="modalManageCompanies" style="display: none;">
+        <div class="modal-box" style="max-width: 760px; width: 95%; max-height: 90vh; display: flex; flex-direction: column;">
+            <div class="modal-header">
+                <h3>🏢 Gerenciar Empresas Parceiras</h3>
+                <button class="btn-close-modal" id="btnCloseCompaniesModal">&times;</button>
+            </div>
+            <div class="modal-body" style="overflow-y: auto; display: flex; flex-direction: column; gap: 1rem;">
+                <!-- Lista de Empresas -->
+                <div>
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                        <strong style="font-size: 0.92rem; color: #1e293b;">Empresas Cadastradas</strong>
+                        <button type="button" class="btn btn-primary btn-sm" id="btnNewCompanyForm">➕ Nova Empresa</button>
+                    </div>
+                    <div id="companiesListContainer" style="display: flex; flex-direction: column; gap: 0.5rem;"></div>
+                </div>
+
+                <!-- Formulário de Cadastro / Edição -->
+                <form id="companyForm" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 1rem; display: none;">
+                    <h4 id="companyFormTitle" style="margin: 0 0 0.75rem; font-size: 0.95rem; color: #0f172a;">Nova Empresa</h4>
+                    <input type="hidden" id="compId">
+                    <div class="grid-2">
+                        <label>Apelido / Nome Curto (para etiquetas)
+                            <input type="text" id="compNomeCurto" placeholder="Ex: Nova Energy" required>
+                        </label>
+                        <label>Cor da Etiqueta
+                            <input type="color" id="compCor" value="#2563eb" style="height: 38px; padding: 2px; cursor: pointer;">
+                        </label>
+                        <label class="full-width">Razão Social / Nome da Empresa
+                            <input type="text" id="compEmpresaNome" placeholder="Ex: Nova Energy LTDA" required>
+                        </label>
+                        <label>CNPJ
+                            <input type="text" id="compEmpresaCnpj" placeholder="00.000.000/0001-00">
+                        </label>
+                        <label>Cidade/UF do Documento
+                            <input type="text" id="compCidadeDoc" placeholder="Ex: Pacajus - CE">
+                        </label>
+                        <label class="full-width">Endereço da Empresa
+                            <input type="text" id="compEmpresaEndereco" placeholder="Rua, Nº, Bairro, Cidade-UF">
+                        </label>
+                        <label class="full-width">Responsável Técnico Padrão
+                            <input type="text" id="compTecnicoNome" placeholder="Ex: TEC. JESUS ITHALO">
+                        </label>
+                        <label>CPF do Técnico
+                            <input type="text" id="compTecnicoCpf" placeholder="000.000.000-00">
+                        </label>
+                        <label>Registro (CFT/CRT)
+                            <input type="text" id="compTecnicoRegistro" placeholder="Ex: 2605536652">
+                        </label>
+                        <div class="full-width" style="margin-top: 0.25rem;">
+                            <label style="display: block; margin-bottom: 0.35rem;">Logotipo da Empresa (Opcional)</label>
+                            <div style="display: flex; align-items: center; gap: 0.75rem;">
+                                <img id="compLogoPreview" src="" alt="Logo" style="height: 44px; max-width: 140px; object-fit: contain; border: 1px solid #cbd5e1; border-radius: 4px; padding: 2px; background: #fff; display: none;">
+                                <input type="file" id="compLogoInput" accept="image/*" style="display: none;">
+                                <button type="button" class="btn btn-sm btn-outline" id="btnCompSelectLogo">📁 Selecionar Logo</button>
+                                <button type="button" class="btn btn-sm btn-danger" id="btnCompRemoveLogo" style="display: none;">Remover Logo</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div style="display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1rem;">
+                        <button type="button" class="btn btn-secondary btn-sm" id="btnCancelCompanyForm">Cancelar</button>
+                        <button type="submit" class="btn btn-primary btn-sm">💾 Salvar Empresa</button>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" id="btnCloseCompaniesFooter">Fechar</button>
             </div>
         </div>
     </div>
