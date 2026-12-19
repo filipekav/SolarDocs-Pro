@@ -427,7 +427,7 @@ function gerarMemorialDescritivo(data) {
                         <tr><td style="width:30%">NOME:</td><td><strong>${clienteNome || ''}</strong></td></tr>
                         <tr><td>CPF/CNPJ:</td><td>${d.clienteCpf || ''}</td></tr>
                         <tr><td>Nº DO CLIENTE:</td><td>${d.uc || ''}</td></tr>
-                        <tr><td>MODALIDADE TARIFÁRIA</td><td>${d.modalidade || ''}</td></tr>
+                        <tr><td>MODALIDADE TARIFÁRIA</td><td>${d.modalidade || (d.classe ? `${d.classe} ${d.subclasse || ''}`.trim() : '')}</td></tr>
                         <tr><td>ENDEREÇO:</td><td>${d.endereco || ''}, n° ${d.numero || '0000'}, ${d.bairro || ''}, ${d.cidade || ''}-CE, CEP: ${d.cep || ''}</td></tr>
                         <tr><td>LATITUDE (Graus Decimais):</td><td>${d.latitude || ''}°</td></tr>
                         <tr><td>LONGITUDE (Graus Decimais):</td><td>${d.longitude || ''}°</td></tr>

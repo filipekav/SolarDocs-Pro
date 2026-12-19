@@ -20,11 +20,14 @@ const DEFAULT_PROJECT_TEMPLATE = {
     numero: "0000",
     bairro: "TAPUIRA",
     cidade: "QUIXADA",
+    uf: "CE",
     cep: "63900-001",
     latitude: "-4.181012",
     longitude: "-38.519754",
     uc: "4168720",
     grupo: "B",
+    classe: "B1",
+    subclasse: "Residencial",
     modalidade: "B1 RESIDENCIAL",
     tipoConexao: "MONOFÁSICA",
     tensaoAtendimento: "220",
@@ -382,8 +385,11 @@ const ProjectStorage = {
             data.numero = "";
             data.bairro = "";
             data.cidade = "";
+            data.uf = "CE";
             data.cep = "";
             data.uc = "";
+            data.classe = "B1";
+            data.subclasse = "Residencial";
             data.dataProjeto = now.split('T')[0];
             data.logoEmpresa = null;
             data.imgCroquiLocalizacao = null;

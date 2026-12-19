@@ -75,10 +75,15 @@ function getFormData() {
         data.tipoAcesso = 'MONO';
     }
 
-    // Derivação de classe a partir da Modalidade Tarifária caso classe não seja preenchida
+    // Derivação e sincronização de classe, subclasse e modalidade
     if (!data.classe) {
-        data.classe = data.modalidade ? data.modalidade.split(' ')[0] : 'B1';
+        data.classe = data.modalidade ? data.modalidade.split(' ')[0].trim().toUpperCase() : 'B1';
     }
+    if (!data.subclasse) {
+        const subRaw = data.modalidade ? data.modalidade.replace(/^[A-Z0-9]+\s*/i, '').trim() : '';
+        data.subclasse = subRaw || (data.classe === 'B2' ? 'Rural' : data.classe === 'B3' ? 'Comercial' : 'Residencial');
+    }
+    data.modalidade = `${data.classe} ${data.subclasse || ''}`.trim();
 
     // Cálculo automático encadeado:
     // 1. Total de Strings = Inversores * Strings por Inversor
@@ -109,6 +114,28 @@ function getFormData() {
 function setFormData(data) {
     const form = document.getElementById('docForm');
     if (!form || !data) return;
+
+    // Retrocompatibilidade se o projeto salvo antigo tiver apenas 'modalidade' concatenada (ex: 'B3 RURAL')
+    if (!data.classe && data.modalidade) {
+        data.classe = data.modalidade.split(' ')[0].trim().toUpperCase();
+    }
+    if (!data.subclasse && data.modalidade) {
+        const parts = data.modalidade.trim().split(/\s+/);
+        if (parts.length > 1) {
+            const rawSub = parts.slice(1).join(' ').toLowerCase();
+            if (rawSub.includes('resid') && !rawSub.includes('emuc')) data.subclasse = 'Residencial';
+            else if (rawSub.includes('comer') && !rawSub.includes('emuc')) data.subclasse = 'Comercial';
+            else if (rawSub.includes('rural')) data.subclasse = 'Rural';
+            else if (rawSub.includes('indus')) data.subclasse = 'Industrial';
+            else if (rawSub.includes('ilumina')) data.subclasse = 'Iluminação Pública';
+            else if (rawSub.includes('emuc')) data.subclasse = 'Residencial / Comercial EMUC';
+            else if (rawSub.includes('ocupante')) data.subclasse = 'Ocupantes';
+            else if (rawSub.includes('radio') || rawSub.includes('rádio')) data.subclasse = 'Rádio Base';
+            else data.subclasse = 'Outros';
+        } else {
+            data.subclasse = 'Residencial';
+        }
+    }
 
     const elements = form.querySelectorAll('input, select, textarea');
     elements.forEach(el => {
