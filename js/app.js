@@ -57,6 +57,53 @@ document.addEventListener('DOMContentLoaded', () => {
     const btnDiagrama = document.getElementById('btnDiagrama');
     const btnMemorial = document.getElementById('btnMemorial');
     const btnFormulario = document.getElementById('btnFormulario');
+    const btnPlanta = document.getElementById('btnPlanta');
+    const plantaControlsBar = document.getElementById('plantaControlsBar');
+    const selectPlantaLote = document.getElementById('selectPlantaLote');
+    const wrapPlantaRuaLateral = document.getElementById('wrapPlantaRuaLateral');
+    const inputPlantaRuaLateral = document.getElementById('inputPlantaRuaLateral');
+    const inputPlantaLargura = document.getElementById('inputPlantaLargura');
+    const inputPlantaComprimento = document.getElementById('inputPlantaComprimento');
+    const selectPlantaNorte = document.getElementById('selectPlantaNorte');
+    const selectPlantaLocalModulos = document.getElementById('selectPlantaLocalModulos');
+    const selectPlantaInversor = document.getElementById('selectPlantaInversor');
+    const selectPlantaMedicao = document.getElementById('selectPlantaMedicao');
+    const selectPlantaPoste = document.getElementById('selectPlantaPoste');
+    const inputPlantaNumPoste = document.getElementById('inputPlantaNumPoste');
+    const btnDownloadPlantaSvg = document.getElementById('btnDownloadPlantaSvg');
+    const btnDownloadPlantaA2 = document.getElementById('btnDownloadPlantaA2');
+
+    function getPlantaControlsData() {
+        return {
+            plantaTipoLote: selectPlantaLote ? selectPlantaLote.value : 'meio_quadra',
+            plantaRuaLateral: inputPlantaRuaLateral ? inputPlantaRuaLateral.value : '',
+            plantaLargura: inputPlantaLargura ? inputPlantaLargura.value : '',
+            plantaComprimento: inputPlantaComprimento ? inputPlantaComprimento.value : '',
+            plantaNorte: selectPlantaNorte ? selectPlantaNorte.value : '0',
+            plantaLocalModulos: selectPlantaLocalModulos ? selectPlantaLocalModulos.value : 'telhado',
+            plantaLadoInversor: selectPlantaInversor ? selectPlantaInversor.value : 'junto_medicao',
+            plantaLadoMedicao: selectPlantaMedicao ? selectPlantaMedicao.value : 'direita',
+            plantaLadoPoste: selectPlantaPoste ? selectPlantaPoste.value : 'direita',
+            plantaNumPoste: inputPlantaNumPoste ? inputPlantaNumPoste.value : ''
+        };
+    }
+
+    function syncPlantaControlsFromData(data) {
+        const d = data || {};
+        if (selectPlantaLote) selectPlantaLote.value = d.plantaTipoLote || 'meio_quadra';
+        if (inputPlantaRuaLateral) inputPlantaRuaLateral.value = d.plantaRuaLateral || '';
+        if (wrapPlantaRuaLateral && selectPlantaLote) {
+            wrapPlantaRuaLateral.style.display = selectPlantaLote.value.startsWith('esquina') ? 'flex' : 'none';
+        }
+        if (inputPlantaLargura) inputPlantaLargura.value = d.plantaLargura || '';
+        if (inputPlantaComprimento) inputPlantaComprimento.value = d.plantaComprimento || '';
+        if (selectPlantaNorte) selectPlantaNorte.value = d.plantaNorte || '0';
+        if (selectPlantaLocalModulos) selectPlantaLocalModulos.value = d.plantaLocalModulos || 'telhado';
+        if (selectPlantaInversor) selectPlantaInversor.value = d.plantaLadoInversor || 'junto_medicao';
+        if (selectPlantaMedicao) selectPlantaMedicao.value = d.plantaLadoMedicao || 'direita';
+        if (selectPlantaPoste) selectPlantaPoste.value = d.plantaLadoPoste || d.plantaLadoMedicao || 'direita';
+        if (inputPlantaNumPoste) inputPlantaNumPoste.value = d.plantaNumPoste || '';
+    }
     const btnPrintDocument = document.getElementById('btnPrintDocument');
     const btnSavePdfDocument = document.getElementById('btnSavePdfDocument');
 
@@ -100,6 +147,7 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
         if (typeof populateCompanySelects === 'function') populateCompanySelects();
+        syncPlantaControlsFromData(project.data);
 
         activeProjectId = project.id;
         ProjectStorage.setActiveId(project.id);
@@ -664,7 +712,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         clearTimeout(autoSaveTimeout);
         autoSaveTimeout = setTimeout(() => {
-            const currentData = getFormData();
+            const currentData = { ...getFormData(), ...getPlantaControlsData() };
             const project = ProjectStorage.getById(activeProjectId);
 
             if (project) {
@@ -723,7 +771,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             // Atualiza preview no card da aba Imagens
-            const currentData = getFormData();
+            const currentData = { ...getFormData(), ...getPlantaControlsData() };
             currentData[fieldName] = compressedBase64;
             updateImageUploadPreviews(currentData);
 
@@ -856,6 +904,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (btnDiagrama) btnDiagrama.className = `btn ${activeDocType === 'diagrama' ? 'btn-primary' : 'btn-secondary'}`;
         if (btnMemorial) btnMemorial.className = `btn ${activeDocType === 'memorial' ? 'btn-primary' : 'btn-secondary'}`;
         if (btnFormulario) btnFormulario.className = `btn ${activeDocType === 'formulario' ? 'btn-primary' : 'btn-secondary'}`;
+        if (btnPlanta) btnPlanta.className = `btn ${activeDocType === 'planta' ? 'btn-primary' : 'btn-secondary'}`;
     }
 
     function updatePreview() {
@@ -863,8 +912,18 @@ document.addEventListener('DOMContentLoaded', () => {
         updateActiveDocButtons();
 
         const badgeForm = document.getElementById('formularioModeloBadge');
+        if (plantaControlsBar) {
+            plantaControlsBar.style.display = activeDocType === 'planta' ? 'flex' : 'none';
+        }
 
-        if (activeDocType === 'memorial') {
+        if (activeDocType === 'planta') {
+            if (badgeForm) badgeForm.style.display = 'none';
+            Object.assign(data, getPlantaControlsData());
+            if (typeof gerarPlantaSituacaoA2 === 'function') {
+                renderDocument(gerarPlantaSituacaoA2(data));
+                if (typeof applyPlantaZoom === 'function') applyPlantaZoom();
+            }
+        } else if (activeDocType === 'memorial') {
             if (badgeForm) badgeForm.style.display = 'none';
             if (typeof gerarMemorialDescritivo === 'function') {
                 renderDocument(gerarMemorialDescritivo(data));
@@ -955,6 +1014,113 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    if (btnPlanta) {
+        btnPlanta.addEventListener('click', () => {
+            activeDocType = 'planta';
+            updatePreview();
+        });
+    }
+
+    const onPlantaControlChange = () => {
+        if (wrapPlantaRuaLateral && selectPlantaLote) {
+            wrapPlantaRuaLateral.style.display = selectPlantaLote.value.startsWith('esquina') ? 'flex' : 'none';
+        }
+        handleFormChange();
+    };
+
+    [selectPlantaLote, selectPlantaNorte, selectPlantaLocalModulos, selectPlantaInversor, selectPlantaMedicao, selectPlantaPoste]
+        .forEach(el => { if (el) el.addEventListener('change', onPlantaControlChange); });
+
+    [inputPlantaRuaLateral, inputPlantaLargura, inputPlantaComprimento, inputPlantaNumPoste]
+        .forEach(el => { if (el) el.addEventListener('input', onPlantaControlChange); });
+
+    if (btnDownloadPlantaSvg) {
+        btnDownloadPlantaSvg.addEventListener('click', () => {
+            const svgEl = document.getElementById('plantaSituacaoSvg');
+            if (!svgEl) {
+                showToast('Abra a Planta de Situação primeiro.', 'error');
+                return;
+            }
+            const serializer = new XMLSerializer();
+            const svgStr = '<?xml version="1.0" encoding="UTF-8"?>\n' + serializer.serializeToString(svgEl);
+            const blob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+            const data = getFormData();
+            const safeClient = (data.clienteNome || 'projeto').trim().replace(/[^a-zA-Z0-9_-]+/g, '_');
+            ProjectStorage.downloadBlob(blob, `Planta_Situacao_A2_${safeClient}.svg`);
+            showToast('Arquivo SVG vetorial baixado!', 'success');
+        });
+    }
+
+    let plantaZoom = 100;
+    const btnPlantaZoomIn = document.getElementById('btnPlantaZoomIn');
+    const btnPlantaZoomOut = document.getElementById('btnPlantaZoomOut');
+    const plantaZoomLabel = document.getElementById('plantaZoomLabel');
+
+    function applyPlantaZoom() {
+        const el = document.querySelector('#previewContainer .planta-a2-page');
+        if (el) {
+            el.style.width = `${plantaZoom}%`;
+        }
+        if (plantaZoomLabel) {
+            plantaZoomLabel.textContent = `${plantaZoom}%`;
+        }
+    }
+
+    if (btnPlantaZoomIn) {
+        btnPlantaZoomIn.addEventListener('click', () => {
+            plantaZoom = Math.min(200, plantaZoom + 25);
+            applyPlantaZoom();
+        });
+    }
+    if (btnPlantaZoomOut) {
+        btnPlantaZoomOut.addEventListener('click', () => {
+            plantaZoom = Math.max(75, plantaZoom - 25);
+            applyPlantaZoom();
+        });
+    }
+
+    if (btnDownloadPlantaA2) {
+        btnDownloadPlantaA2.addEventListener('click', async () => {
+            const pageEl = document.querySelector('#previewContainer .planta-a2-page');
+            if (!pageEl) {
+                showToast('Abra a Planta de Situação primeiro.', 'error');
+                return;
+            }
+            if (typeof window.jspdf === 'undefined' || typeof html2canvas === 'undefined') {
+                showToast('Bibliotecas de PDF não carregadas. Use Imprimir > Salvar como PDF (A2).', 'error');
+                return;
+            }
+            const originalText = btnDownloadPlantaA2.innerHTML;
+            btnDownloadPlantaA2.disabled = true;
+            btnDownloadPlantaA2.innerHTML = '⏳ Gerando PDF A2...';
+            try {
+                const canvas = await html2canvas(pageEl, {
+                    scale: 2.5,
+                    useCORS: true,
+                    backgroundColor: '#ffffff'
+                });
+                const imgData = canvas.toDataURL('image/png');
+                const { jsPDF } = window.jspdf;
+                const pdf = new jsPDF({
+                    orientation: 'landscape',
+                    unit: 'mm',
+                    format: [594, 420] // Folha A2 paisagem (594mm x 420mm)
+                });
+                pdf.addImage(imgData, 'PNG', 0, 0, 594, 420, undefined, 'FAST');
+                const data = getFormData();
+                const safeClient = (data.clienteNome || 'projeto').trim().replace(/[^a-zA-Z0-9_-]+/g, '_');
+                pdf.save(`Planta_Situacao_A2_${safeClient}.pdf`);
+                showToast('PDF da Planta de Situação (Folha A2) baixado!', 'success');
+            } catch (err) {
+                console.error('Erro ao gerar PDF A2:', err);
+                showToast('Erro ao gerar PDF A2. Tente novamente.', 'error');
+            } finally {
+                btnDownloadPlantaA2.disabled = false;
+                btnDownloadPlantaA2.innerHTML = originalText;
+            }
+        });
+    }
+
     // =========================================================================
     // MODAIS: CRIAR / RENOMEAR / EXCLUIR
     // =========================================================================
@@ -968,6 +1134,7 @@ document.addEventListener('DOMContentLoaded', () => {
             btnConfirmProjectName.textContent = 'Criar e Abrir';
             if (newProjectCompanyGroup) newProjectCompanyGroup.style.display = 'block';
             if (typeof populateCompanySelects === 'function') populateCompanySelects();
+        syncPlantaControlsFromData(project.data);
             if (newProjectCompanySelect && selectedCompanyFilter !== 'all') {
                 newProjectCompanySelect.value = selectedCompanyFilter;
             }
@@ -1105,7 +1272,7 @@ document.addEventListener('DOMContentLoaded', () => {
         let docName = 'Diagrama_Unifilar';
         if (activeDocType === 'memorial') docName = 'Memorial_Descritivo';
         if (activeDocType === 'formulario') {
-            const currentData = getFormData();
+            const currentData = { ...getFormData(), ...getPlantaControlsData() };
             const isSup = typeof isFormularioSuperior10kW === 'function' ? isFormularioSuperior10kW(currentData) : false;
             docName = isSup ? 'Formulario_Acesso_Superior_10kW' : 'Formulario_Acesso_Ate_10kW';
         }
@@ -1132,7 +1299,7 @@ document.addEventListener('DOMContentLoaded', () => {
             docName = 'Memorial_Descritivo';
             isLandscape = false;
         } else if (activeDocType === 'formulario') {
-            const currentData = getFormData();
+            const currentData = { ...getFormData(), ...getPlantaControlsData() };
             const isSup = typeof isFormularioSuperior10kW === 'function' ? isFormularioSuperior10kW(currentData) : false;
             docName = isSup ? 'Formulario_Acesso_Superior_10kW' : 'Formulario_Acesso_Ate_10kW';
             isLandscape = false;
