@@ -398,7 +398,7 @@ function gerarMemorialDescritivo(data) {
                         <div class="sumario-item sub"><span>3.6. Aterramento:</span><span class="dots"></span><span class="num">8</span></div>
                         <div class="sumario-item sub"><span>3.7. Condutores:</span><span class="dots"></span><span class="num">9</span></div>
                         <div class="sumario-item sub"><span>3.8. Sinalização:</span><span class="dots"></span><span class="num">10</span></div>
-                        <div class="sumario-item main"><span>4. ANEXOS:</span><span class="dots"></span><span class="num">13</span></div>
+                        <div class="sumario-item main"><span>4. ANEXOS:</span><span class="dots"></span><span class="num">11</span></div>
                         <div class="sumario-item sub"><span>4.1. Art – anotação de responsabilidade técnica;</span><span class="dots"></span><span class="num">13</span></div>
                         <div class="sumario-item sub"><span>4.2. Formulário de solicitação de acesso;</span><span class="dots"></span><span class="num">13</span></div>
                         <div class="sumario-item sub"><span>4.3. Diagrama unifilar básico;</span><span class="dots"></span><span class="num">13</span></div>
@@ -726,7 +726,7 @@ function gerarMemorialDescritivo(data) {
                     <div class="table-caption">Tabela 6 – Descrição dos condutores da usina solar.</div>
 
                     <h3>3.8. Sinalização:</h3>
-                    <p>Seguindo a CNC-OMBR-MAT-18-0122-EDBR, no padrão de entrada do consumidor será instalado uma placa de sinalização conforme a figura 5, fixada de acordo com a figura 6 (extraída do Desenho 3 anexado a especificação citada). A placa deve possuir as seguintes características:</p>
+                    <p>Seguindo a CNC-OMBR-MAT-18-0122-EDBR, no padrão de entrada do consumidor será instalada uma placa de sinalização de geração própria, conforme especificação técnica da distribuidora. A placa deve possuir as seguintes características:</p>
                     <ul class="normas-list">
                         <li>− Espessura: 2 mm;</li>
                         <li>− Material: chapa galvalume (43,5% zinco, 55% alumínio e 1,5% silício) nº 22 USG (0,79 mm), cantos arredondados;</li>
@@ -738,23 +738,9 @@ function gerarMemorialDescritivo(data) {
                 ${getFooterHtml(10)}
             </div>
 
-            <!-- PÁGINA 11: FIGURAS 5 E 6 DE SINALIZAÇÃO -->
+            <!-- PÁGINA 11: ANEXOS -->
             <div class="doc-page memorial-page">
                 ${getHeaderHtml(11, d)}
-                <div class="memorial-body">
-                    <div class="figure-caption" style="margin-top:10px;">Figura 5 – Modelo da placa de sinalização de geração própria.</div>
-
-                    ${renderMemorialImage('imgPlacaSinalizacao', d.imgPlacaSinalizacao, 'Modelo da placa de sinalização de geração própria', 200, '🪧', gerarPlacaSinalizacaoSVG())}
-                    <div class="figure-caption" style="margin-top:10px;">Figura 6 – Desenho 03: Padrão de medição de baixa tensão.</div>
-
-                    ${renderMemorialImage('imgPadraoMedicao', d.imgPadraoMedicao, 'Padrão de Medição de Baixa Tensão', 240, '📐', gerarPadraoMedicaoSVG())}
-                </div>
-                ${getFooterHtml(11)}
-            </div>
-
-            <!-- PÁGINA 12: ANEXOS -->
-            <div class="doc-page memorial-page">
-                ${getHeaderHtml(12, d)}
                 <div class="memorial-body">
                     <h2>4. ANEXOS:</h2>
                     <ul class="anexos-list">
@@ -768,7 +754,7 @@ function gerarMemorialDescritivo(data) {
                         <li><strong>4.8.</strong> Datasheet do(s) inversor(es)</li>
                     </ul>
                 </div>
-                ${getFooterHtml(12)}
+                ${getFooterHtml(11)}
             </div>
         </div>
     `;
