@@ -448,10 +448,16 @@ function gerarMemorialDescritivo(data) {
                 <div class="memorial-body">
                     <p>Já a figura 02, ilustra a planta de situação com o arruamento e a figura 03, ilustra em detalhes a localização das placas, localização do(s) inversor(es) e o ponto de entrega.</p>
 
-                    ${renderMemorialImage('imgPlantaSituacao', d.imgPlantaSituacao, 'Figura 02: Planta de Situação com Arruamento', 230, '🗺️')}
+                    ${(typeof gerarPlantaSituacaoEmbutidaSVG === 'function')
+                        ? `<div style="border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px; background: #fff; text-align: center; margin: 6px 0;">
+                               ${gerarPlantaSituacaoEmbutidaSVG(d, 0, 0, '100%', '235').replace('<svg ', '<svg style="max-height:235px; width:100%; display:block;" ')}
+                           </div>`
+                        : renderMemorialImage('imgPlantaSituacao', d.imgPlantaSituacao, 'Figura 02: Planta de Situação com Arruamento', 230, '🗺️')}
                     <div class="figure-caption">Figura 02 – Planta de situação do empreendimento.</div>
 
-                    ${renderMemorialImage('imgLocalizacaoModulos', d.imgLocalizacaoModulos, 'Figura 03: Detalhes da Localização dos Módulos, Inversores e Ponto de Entrega', 230, '🏠')}
+                    <div style="border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px; background: #fff; text-align: center; margin: 6px 0;">
+                        ${gerarEsquemaModulosInversorEntregaSVG(d)}
+                    </div>
                     <div class="figure-caption">Figura 03 – Detalhes da localização dos módulos, inversores e do ponto de entrega do empreendimento.</div>
 
                     <p>A figura 04 mostra o disjuntor do padrão de entrada, que no caso é um de <u>${d.disjuntorEntrada || '32'}A ${(d.tipoConexao || 'monofasico').toLowerCase()}</u>.</p>
@@ -757,5 +763,128 @@ function gerarMemorialDescritivo(data) {
                 ${getFooterHtml(11)}
             </div>
         </div>
+    `;
+}
+
+/**
+ * Gera automaticamente o esquema vetorial da Figura 03 do Memorial:
+ * Arranjo dos Módulos (Strings) -> Inversor(es) -> QSS -> QGBT -> Ponto de Entrega (Medição Enel)
+ */
+function gerarEsquemaModulosInversorEntregaSVG(d) {
+    const invQtd = Math.max(1, parseInt(d.inversorQtd, 10) || 1);
+    const stringsQtd = Math.max(1, parseInt(d.stringsQtd, 10) || (invQtd * (parseInt(d.stringsPorInversor, 10) || 1)) || 2);
+    const modPorString = Math.max(1, parseInt(d.modulosPorString, 10) || 8);
+    const modQtd = parseInt(d.moduloQtd, 10) || (stringsQtd * modPorString);
+    const modPot = d.moduloPotencia || '600';
+    const modMarca = d.moduloMarca || 'TSUN';
+    const invMarca = d.inversorMarca || 'SAJ';
+    const invModelo = d.inversorModelo || '';
+    const calcPot = (typeof calcularPotenciaNominalInversor === 'function')
+        ? calcularPotenciaNominalInversor(d)
+        : { totalKwStr: String(((parseFloat(d.inversorPotencia || 6000) * invQtd) / 1000)).replace('.', ',') };
+
+    const caboCC = d.caboCCPos || '4,0';
+    const caboCA = d.caboCAFase || '6,0';
+    const disjCA = d.disjuntorCA || '32';
+    const curvaCA = d.curvaDisjuntorCA || 'C';
+    const disjEntrada = d.disjuntorEntrada || '63';
+    const tensao = d.tensaoAtendimento || '220';
+    const conexao = (d.tipoConexao || 'MONOFÁSICA').toUpperCase();
+
+    // Desenha até 6 strings visualmente (se houver mais, mostra 5 + resumo "... +N strings")
+    const maxDrawStrings = Math.min(stringsQtd, 6);
+    const hasOverflow = stringsQtd > 6;
+    const drawCount = hasOverflow ? 5 : maxDrawStrings;
+
+    const areaTop = 26;
+    const areaHeight = 162;
+    const rowStep = areaHeight / Math.max(drawCount + (hasOverflow ? 1 : 0), 1);
+    const modBoxH = Math.min(20, rowStep - 8);
+    const visibleMods = Math.min(modPorString, 10);
+    const modBoxW = Math.min(16, 175 / visibleMods - 2);
+
+    let stringsSvg = '';
+    const busX = 248;
+    const invCenterY = 108;
+
+    for (let s = 0; s < drawCount; s++) {
+        const cy = areaTop + s * rowStep + rowStep / 2;
+        const yTop = cy - modBoxH / 2;
+        stringsSvg += `<text x="12" y="${(cy + 3).toFixed(1)}" font-size="7.5" font-weight="bold" fill="#1e293b">S${String(s + 1).padStart(2, '0')}</text>`;
+        let lastX = 32;
+        for (let m = 0; m < visibleMods; m++) {
+            const mx = 32 + m * (modBoxW + 2);
+            stringsSvg += `<rect x="${mx.toFixed(1)}" y="${yTop.toFixed(1)}" width="${modBoxW.toFixed(1)}" height="${modBoxH.toFixed(1)}" fill="#dcfce7" stroke="#15803d" stroke-width="0.9" rx="1"/>`;
+            lastX = mx + modBoxW;
+        }
+        if (modPorString > visibleMods) {
+            stringsSvg += `<text x="${(lastX + 4).toFixed(1)}" y="${(cy + 3).toFixed(1)}" font-size="7" fill="#166534" font-weight="bold">(${modPorString}x)</text>`;
+            lastX += 24;
+        }
+        // Linha CC da string até o barramento
+        stringsSvg += `<polyline points="${(lastX + 2).toFixed(1)},${cy.toFixed(1)} ${busX},${cy.toFixed(1)} ${busX},${invCenterY}" fill="none" stroke="#dc2626" stroke-width="1.3" stroke-dasharray="4,2"/>`;
+    }
+
+    if (hasOverflow) {
+        const cy = areaTop + drawCount * rowStep + rowStep / 2;
+        stringsSvg += `<text x="120" y="${(cy + 3).toFixed(1)}" font-size="8" font-weight="bold" fill="#15803d" text-anchor="middle">+ ${stringsQtd - drawCount} string(s) de ${modPorString} módulos cada</text>`;
+    }
+
+    return `
+        <svg viewBox="0 0 760 220" width="100%" style="max-height:220px; width:100%; display:block; font-family: Arial, sans-serif;" xmlns="http://www.w3.org/2000/svg">
+            <!-- Título interno -->
+            <text x="125" y="16" font-size="8.5" font-weight="bold" fill="#166534" text-anchor="middle">ARRANJO FV (${stringsQtd} STRINGS — ${modQtd}x ${modMarca} ${modPot}Wp)</text>
+            <rect x="6" y="22" width="232" height="172" rx="4" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+
+            ${stringsSvg}
+
+            <!-- Circuito CC -> Inversor -->
+            <line x1="${busX}" y1="${invCenterY}" x2="310" y2="${invCenterY}" stroke="#dc2626" stroke-width="2" stroke-dasharray="5,2"/>
+            <text x="279" y="${invCenterY - 6}" font-size="7.2" font-weight="bold" fill="#dc2626" text-anchor="middle">CC ${caboCC}mm²</text>
+
+            <!-- INVERSOR -->
+            <rect x="310" y="76" width="110" height="64" rx="4" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.6"/>
+            <text x="365" y="95" font-size="8.5" font-weight="bold" fill="#1e3a8a" text-anchor="middle">INVERSOR</text>
+            <text x="365" y="109" font-size="7.5" fill="#1e40af" text-anchor="middle">${invQtd}x ${invMarca} ${invModelo}</text>
+            <text x="365" y="123" font-size="8" font-weight="bold" fill="#1d4ed8" text-anchor="middle">${calcPot.totalKwStr} kW</text>
+            <!-- Aterramento do Inversor -->
+            <line x1="365" y1="140" x2="365" y2="156" stroke="#16a34a" stroke-width="1.4"/>
+            <line x1="355" y1="156" x2="375" y2="156" stroke="#16a34a" stroke-width="1.4"/>
+            <line x1="359" y1="160" x2="371" y2="160" stroke="#16a34a" stroke-width="1.2"/>
+            <line x1="363" y1="164" x2="367" y2="164" stroke="#16a34a" stroke-width="1"/>
+            <text x="365" y="175" font-size="6.8" fill="#15803d" text-anchor="middle">PE</text>
+
+            <!-- Circuito CA: Inversor -> QSS -->
+            <line x1="420" y1="${invCenterY}" x2="462" y2="${invCenterY}" stroke="#16a34a" stroke-width="2.2"/>
+            <text x="441" y="${invCenterY - 6}" font-size="7" font-weight="bold" fill="#15803d" text-anchor="middle">CA ${caboCA}mm²</text>
+
+            <!-- QSS / Proteção CA -->
+            <rect x="462" y="84" width="76" height="48" rx="3" fill="#f0fdf4" stroke="#15803d" stroke-width="1.4"/>
+            <text x="500" y="103" font-size="8" font-weight="bold" fill="#14532d" text-anchor="middle">QSS / QCA</text>
+            <text x="500" y="116" font-size="7" fill="#166534" text-anchor="middle">DJ ${curvaCA} ${disjCA}A</text>
+            <text x="500" y="126" font-size="6.8" fill="#166534" text-anchor="middle">+ DPS CA</text>
+
+            <!-- QSS -> QGBT -->
+            <line x1="538" y1="${invCenterY}" x2="564" y2="${invCenterY}" stroke="#16a34a" stroke-width="2.2"/>
+
+            <!-- QGBT -->
+            <rect x="564" y="88" width="56" height="40" rx="3" fill="#fefce8" stroke="#a16207" stroke-width="1.4"/>
+            <text x="592" y="111" font-size="8.5" font-weight="bold" fill="#854d0e" text-anchor="middle">QGBT</text>
+
+            <!-- QGBT -> Ponto de Entrega -->
+            <line x1="620" y1="${invCenterY}" x2="646" y2="${invCenterY}" stroke="#16a34a" stroke-width="2.2"/>
+
+            <!-- PONTO DE ENTREGA (MEDIÇÃO ENEL) -->
+            <rect x="646" y="76" width="106" height="64" rx="4" fill="#1e293b" stroke="#000" stroke-width="1.6"/>
+            <text x="699" y="95" font-size="7.8" font-weight="bold" fill="#ffffff" text-anchor="middle">PONTO DE ENTREGA</text>
+            <text x="699" y="109" font-size="7.2" fill="#fde047" text-anchor="middle">MEDIÇÃO ENEL (BT)</text>
+            <text x="699" y="122" font-size="7" fill="#e2e8f0" text-anchor="middle">DJ ${disjEntrada}A | ${tensao}V</text>
+            <text x="699" y="133" font-size="6.5" fill="#94a3b8" text-anchor="middle">${conexao}</text>
+
+            <!-- Rodapé explicativo -->
+            <text x="380" y="210" font-size="7.5" fill="#475569" text-anchor="middle">
+                Fluxo de Geração: Arranjo Fotovoltaico (${modQtd} módulos) → Inversor (${calcPot.totalKwStr} kW) → Proteção CA (QSS) → QGBT → Ponto de Conexão ENEL CE
+            </text>
+        </svg>
     `;
 }
