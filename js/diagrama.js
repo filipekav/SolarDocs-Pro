@@ -466,15 +466,27 @@ function gerarPrancha2(d) {
         `;
     }
 
+    const plantaEmbutidaSVG = (typeof gerarPlantaSituacaoEmbutidaSVG === 'function')
+        ? gerarPlantaSituacaoEmbutidaSVG(d, 52, 118, 446, 460)
+        : '';
+
     return `
         <div class="doc-page diagrama-container">
             <svg class="diagrama-svg" viewBox="0 0 ${svgW} ${svgH}" width="${svgW}" height="${svgH}" xmlns="http://www.w3.org/2000/svg">
                 <rect x="1.5" y="1.5" width="${svgW - 3}" height="${svgH - 3}" fill="#ffffff" stroke="#000" stroke-width="1.8"/>
                 <text x="${svgW/2}" y="32" text-anchor="middle" font-size="14" font-family="Arial" font-weight="bold" fill="#000">PLANTA DE SITUAÇÃO E ARRANJO FOTOVOLTAICO</text>
 
-                <!-- QUADRO ESQUERDO: PLANTA DE SITUAÇÃO (Espaço em branco reservado para inserção da planta DWG/Croqui) -->
+                <!-- QUADRO ESQUERDO: PLANTA DE SITUAÇÃO -->
                 <rect x="45" y="80" width="460" height="550" fill="#ffffff" stroke="#333" stroke-width="1.2"/>
                 <text x="275" y="105" text-anchor="middle" font-size="11" font-family="Arial" font-weight="bold" fill="#000">PLANTA DE SITUAÇÃO / LOCALIZAÇÃO DA UC</text>
+                ${plantaEmbutidaSVG}
+                <rect x="55" y="586" width="440" height="34" fill="#f8fafc" stroke="#cbd5e1" stroke-width="0.9"/>
+                <text x="275" y="600" text-anchor="middle" font-size="8.5" font-family="Arial" font-weight="bold" fill="#1e293b">
+                    Coordenadas: Lat ${d.latitude || '---'}° | Long ${d.longitude || '---'}° (SIRGAS 2000)
+                </text>
+                <text x="275" y="613" text-anchor="middle" font-size="8" font-family="Arial" fill="#475569">
+                    Rede BT Enel (${d.tensaoAtendimento || '220'}V - ${d.tipoConexao || 'MONOFÁSICA'}) | Ramal: ${d.tipoRamal || 'Aéreo'} | Sem Escala (S/E)
+                </text>
 
                 <!-- QUADRO DIREITO: ARRANJO DOS MÓDULOS NO TELHADO -->
                 <rect x="530" y="80" width="505" height="550" fill="#fff" stroke="#333" stroke-width="1.2"/>

@@ -35,6 +35,7 @@ function gerarPlantaSituacaoA2(data) {
     const ladoMedicao = d.plantaLadoMedicao || 'direita'; // 'esquerda' | 'centro' | 'direita'
     const ladoInversor = d.plantaLadoInversor || 'junto_medicao'; // 'esquerda' | 'centro' | 'direita' | 'junto_medicao'
     const ladoPoste = d.plantaLadoPoste || ladoMedicao; // 'esquerda' | 'centro' | 'direita'
+    const ladoRede = d.plantaLadoRede || 'mesmo_lado'; // 'mesmo_lado' | 'lado_oposto'
     const numPoste = (d.plantaNumPoste || '').trim();
 
     const ruaPrincipal = (d.endereco || 'RUA / AVENIDA PRINCIPAL').toUpperCase();
@@ -158,6 +159,15 @@ function gerarPlantaSituacaoA2(data) {
         return 'POSTE BT';
     };
 
+    const isRedeOposta = ladoRede === 'lado_oposto';
+    const redeY = isRedeOposta ? 590 : 522;
+    const redeLabelY = isRedeOposta ? 579 : 534;
+    const posteLabelY = isRedeOposta ? 603 : 541;
+    const ruaNomeY = isRedeOposta ? 536 : 576;
+    const ruaBairroY = isRedeOposta ? 549 : 592;
+    const ramalStartY = isRedeOposta ? 583 : 515;
+    const ramalLabelY = isRedeOposta ? 530 : 505;
+
     return `
         <div class="planta-a2-page" style="width: 100%; max-width: none; aspect-ratio: 594 / 420; height: auto; min-height: 0; background: #fff; padding: 0; margin: 0 auto; box-shadow: 0 4px 16px rgba(0,0,0,0.12); overflow: hidden; transform-origin: top left;">
             <svg id="plantaSituacaoSvg" viewBox="0 0 1188 840" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" style="display:block; background:#fff; font-family: Arial, Helvetica, sans-serif;">
@@ -242,29 +252,29 @@ function gerarPlantaSituacaoA2(data) {
 
                 <rect x="55" y="510" width="735" height="95" fill="#f1f5f9" stroke="#0f172a" stroke-width="1.5" />
                 <line x1="65" y1="557" x2="780" y2="557" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="14,10" />
-                <text x="425" y="576" font-size="11.5" font-weight="bold" fill="#1e293b" text-anchor="middle">${ruaPrincipal}</text>
-                <text x="425" y="592" font-size="8" fill="#475569" text-anchor="middle">${bairro ? bairro + ' — ' : ''}${cidade} / ${uf}</text>
+                <text x="425" y="${ruaNomeY}" font-size="11.5" font-weight="bold" fill="#1e293b" text-anchor="middle">${ruaPrincipal}</text>
+                <text x="425" y="${ruaBairroY}" font-size="8" fill="#475569" text-anchor="middle">${bairro ? bairro + ' — ' : ''}${cidade} / ${uf}</text>
 
                 <!-- REDE DE DISTRIBUIÇÃO BT ENEL -->
-                <line x1="75" y1="522" x2="770" y2="522" stroke="#0284c7" stroke-width="2" />
-                <text x="305" y="534" font-size="7.5" font-weight="bold" fill="#0369a1" text-anchor="middle">REDE DE DISTRIBUIÇÃO BT ENEL (${tensao}V — ${tipoConexao})</text>
+                <line x1="75" y1="${redeY}" x2="770" y2="${redeY}" stroke="#0284c7" stroke-width="2" />
+                <text x="305" y="${redeLabelY}" font-size="7.5" font-weight="bold" fill="#0369a1" text-anchor="middle">REDE DE DISTRIBUIÇÃO BT ENEL (${tensao}V — ${tipoConexao})</text>
 
                 <!-- POSTES ENEL -->
-                <circle cx="190" cy="522" r="7" fill="${ladoPoste === 'esquerda' ? '#e0f2fe' : '#ffffff'}" stroke="#0284c7" stroke-width="2" />
-                <circle cx="190" cy="522" r="2.5" fill="#0284c7" />
-                <text x="190" y="541" font-size="6.5" font-weight="${ladoPoste === 'esquerda' ? 'bold' : 'normal'}" fill="#0369a1" text-anchor="middle">${posteLabel('esquerda')}</text>
+                <circle cx="190" cy="${redeY}" r="7" fill="${ladoPoste === 'esquerda' ? '#e0f2fe' : '#ffffff'}" stroke="#0284c7" stroke-width="2" />
+                <circle cx="190" cy="${redeY}" r="2.5" fill="#0284c7" />
+                <text x="190" y="${posteLabelY}" font-size="6.5" font-weight="${ladoPoste === 'esquerda' ? 'bold' : 'normal'}" fill="#0369a1" text-anchor="middle">${posteLabel('esquerda')}</text>
 
-                <circle cx="425" cy="522" r="7" fill="${ladoPoste === 'centro' ? '#e0f2fe' : '#ffffff'}" stroke="#0284c7" stroke-width="2" />
-                <circle cx="425" cy="522" r="2.5" fill="#0284c7" />
-                <text x="425" y="541" font-size="6.5" font-weight="${ladoPoste === 'centro' ? 'bold' : 'normal'}" fill="#0369a1" text-anchor="middle">${posteLabel('centro')}</text>
+                <circle cx="425" cy="${redeY}" r="7" fill="${ladoPoste === 'centro' ? '#e0f2fe' : '#ffffff'}" stroke="#0284c7" stroke-width="2" />
+                <circle cx="425" cy="${redeY}" r="2.5" fill="#0284c7" />
+                <text x="425" y="${posteLabelY}" font-size="6.5" font-weight="${ladoPoste === 'centro' ? 'bold' : 'normal'}" fill="#0369a1" text-anchor="middle">${posteLabel('centro')}</text>
 
-                <circle cx="655" cy="522" r="7" fill="${ladoPoste === 'direita' ? '#e0f2fe' : '#ffffff'}" stroke="#0284c7" stroke-width="2" />
-                <circle cx="655" cy="522" r="2.5" fill="#0284c7" />
-                <text x="655" y="541" font-size="6.5" font-weight="${ladoPoste === 'direita' ? 'bold' : 'normal'}" fill="#0369a1" text-anchor="middle">${posteLabel('direita')}</text>
+                <circle cx="655" cy="${redeY}" r="7" fill="${ladoPoste === 'direita' ? '#e0f2fe' : '#ffffff'}" stroke="#0284c7" stroke-width="2" />
+                <circle cx="655" cy="${redeY}" r="2.5" fill="#0284c7" />
+                <text x="655" y="${posteLabelY}" font-size="6.5" font-weight="${ladoPoste === 'direita' ? 'bold' : 'normal'}" fill="#0369a1" text-anchor="middle">${posteLabel('direita')}</text>
 
                 <!-- RAMAL DE ENTRADA -->
-                <line x1="${posteRamalX}" y1="515" x2="${medX}" y2="490" stroke="#ea580c" stroke-width="2.6" ${isSubterraneo ? 'stroke-dasharray="5,3"' : ''} />
-                <text x="${((posteRamalX + medX) / 2) + 42}" y="505" font-size="7.2" font-weight="bold" fill="#c2410c" text-anchor="start">
+                <line x1="${posteRamalX}" y1="${ramalStartY}" x2="${medX}" y2="490" stroke="#ea580c" stroke-width="2.6" ${isSubterraneo ? 'stroke-dasharray="5,3"' : ''} />
+                <text x="${((posteRamalX + medX) / 2) + 42}" y="${ramalLabelY}" font-size="7.2" font-weight="bold" fill="#c2410c" text-anchor="start">
                     RAMAL ${tipoRamal}
                 </text>
 
@@ -372,5 +382,25 @@ function gerarPlantaSituacaoA2(data) {
                 </g>
             </svg>
         </div>
+    `;
+}
+
+/**
+ * Retorna apenas o desenho vetorial da Planta de Situação embutido em um <svg> nested
+ * para uso dentro da Prancha 02/06 do Diagrama Unifilar.
+ */
+function gerarPlantaSituacaoEmbutidaSVG(data, x, y, width, height) {
+    const fullHtml = gerarPlantaSituacaoA2(data);
+    const match = fullHtml.match(/<svg[^>]*>([\s\S]*?)<\/svg>/i);
+    if (!match) return '';
+    // Renomeia o id do pattern para evitar colisão de IDs no mesmo documento
+    const inner = match[1]
+        .replace(/id="hatchRoof"/g, 'id="hatchRoofP2"')
+        .replace(/url\(#hatchRoof\)/g, 'url(#hatchRoofP2)');
+
+    return `
+        <svg x="${x}" y="${y}" width="${width}" height="${height}" viewBox="50 66 746 544" preserveAspectRatio="xMidYMid meet" overflow="hidden">
+            ${inner}
+        </svg>
     `;
 }

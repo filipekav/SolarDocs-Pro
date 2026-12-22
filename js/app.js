@@ -69,6 +69,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const selectPlantaInversor = document.getElementById('selectPlantaInversor');
     const selectPlantaMedicao = document.getElementById('selectPlantaMedicao');
     const selectPlantaPoste = document.getElementById('selectPlantaPoste');
+    const selectPlantaLadoRede = document.getElementById('selectPlantaLadoRede');
     const inputPlantaNumPoste = document.getElementById('inputPlantaNumPoste');
     const btnDownloadPlantaSvg = document.getElementById('btnDownloadPlantaSvg');
     const btnDownloadPlantaA2 = document.getElementById('btnDownloadPlantaA2');
@@ -84,6 +85,7 @@ document.addEventListener('DOMContentLoaded', () => {
             plantaLadoInversor: selectPlantaInversor ? selectPlantaInversor.value : 'junto_medicao',
             plantaLadoMedicao: selectPlantaMedicao ? selectPlantaMedicao.value : 'direita',
             plantaLadoPoste: selectPlantaPoste ? selectPlantaPoste.value : 'direita',
+            plantaLadoRede: selectPlantaLadoRede ? selectPlantaLadoRede.value : 'mesmo_lado',
             plantaNumPoste: inputPlantaNumPoste ? inputPlantaNumPoste.value : ''
         };
     }
@@ -102,6 +104,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (selectPlantaInversor) selectPlantaInversor.value = d.plantaLadoInversor || 'junto_medicao';
         if (selectPlantaMedicao) selectPlantaMedicao.value = d.plantaLadoMedicao || 'direita';
         if (selectPlantaPoste) selectPlantaPoste.value = d.plantaLadoPoste || d.plantaLadoMedicao || 'direita';
+        if (selectPlantaLadoRede) selectPlantaLadoRede.value = d.plantaLadoRede || 'mesmo_lado';
         if (inputPlantaNumPoste) inputPlantaNumPoste.value = d.plantaNumPoste || '';
     }
     const btnPrintDocument = document.getElementById('btnPrintDocument');
@@ -908,7 +911,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function updatePreview() {
-        const data = getFormData();
+        const data = { ...getFormData(), ...getPlantaControlsData() };
         updateActiveDocButtons();
 
         const badgeForm = document.getElementById('formularioModeloBadge');
@@ -918,7 +921,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (activeDocType === 'planta') {
             if (badgeForm) badgeForm.style.display = 'none';
-            Object.assign(data, getPlantaControlsData());
             if (typeof gerarPlantaSituacaoA2 === 'function') {
                 renderDocument(gerarPlantaSituacaoA2(data));
                 if (typeof applyPlantaZoom === 'function') applyPlantaZoom();
@@ -1028,7 +1030,7 @@ document.addEventListener('DOMContentLoaded', () => {
         handleFormChange();
     };
 
-    [selectPlantaLote, selectPlantaNorte, selectPlantaLocalModulos, selectPlantaInversor, selectPlantaMedicao, selectPlantaPoste]
+    [selectPlantaLote, selectPlantaNorte, selectPlantaLocalModulos, selectPlantaInversor, selectPlantaMedicao, selectPlantaPoste, selectPlantaLadoRede]
         .forEach(el => { if (el) el.addEventListener('change', onPlantaControlChange); });
 
     [inputPlantaRuaLateral, inputPlantaLargura, inputPlantaComprimento, inputPlantaNumPoste]
