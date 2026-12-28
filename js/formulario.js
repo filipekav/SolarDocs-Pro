@@ -610,6 +610,158 @@ function gerarFormularioAcessoSuperior10kW(d, calcPot) {
 }
 
 /**
+ * MODELO 3: Formulário de Solicitação de Acesso Simplificado (Portal Enel)
+ * 1 página A4 — Identificação da UC, Dados da Geração, Dados da UC e Assinatura
+ */
+function gerarFormularioAcessoSimplificadoEnel(d, calcPot) {
+    const potGeracaoKw = calcPot ? calcPot.totalKwStr : (d.potenciaSistema || '');
+    const isSup10 = calcPot ? calcPot.totalKw > 10 : false;
+    const tipoGeracao = isSup10 ? 'Microgeração > 10 kW' : 'Microgeração ≤ 10 kW';
+
+    const fonteRaw = (d.tipoFonte || 'Solar Fotovoltaica').toLowerCase();
+    const fonteCurta = fonteRaw.includes('solar') ? 'Solar' : (d.tipoFonte || 'Solar');
+
+    const classeSubgrupo = (d.classe || (d.modalidade ? d.modalidade.split(' ')[0] : 'B1')).trim().toUpperCase();
+    const classeDesc = d.subclasse || (classeSubgrupo === 'B2' ? 'Rural' : classeSubgrupo === 'B3' ? 'Comercial' : 'Residencial');
+
+    const cepIsUf = d.cep && d.cep.trim().length <= 2;
+    const cepFormatado = cepIsUf ? '' : (d.cep || '');
+
+    const conexaoRaw = (d.tipoConexao || 'MONOFÁSICA').toLowerCase();
+    const conexaoCap = conexaoRaw.charAt(0).toUpperCase() + conexaoRaw.slice(1);
+    const tensao = d.tensaoAtendimento || (conexaoRaw.includes('tri') ? '220V/380V' : '220V');
+    const tensaoFmt = String(tensao).toUpperCase().includes('V') ? tensao : (conexaoRaw.includes('tri') && String(tensao) === '380' ? '220V/380V' : `${tensao}V`);
+
+    const dataFormatada = (typeof formatDateBR === 'function') ? formatDateBR(d.dataProjeto) : (d.dataProjeto || '');
+    const localNome = (d.cidade || (d.cidadeDoc ? d.cidadeDoc.split('-')[0].trim() : 'PACAJUS')).toUpperCase();
+
+    return `
+        <div class="doc-page form-ugd-page" style="padding: 18mm 16mm; font-family: 'Times New Roman', Times, serif; color: #000; font-size: 11pt; line-height: 1.35;">
+            <style>
+                .enel-simp-title {
+                    text-align: center;
+                    font-weight: bold;
+                    font-size: 12.5pt;
+                    margin-bottom: 18px;
+                    letter-spacing: 0.2px;
+                }
+                .enel-simp-sec {
+                    font-weight: bold;
+                    font-size: 10.8pt;
+                    margin: 14px 0 4px 0;
+                }
+                .enel-simp-table {
+                    width: 100%;
+                    border-collapse: collapse;
+                    margin-bottom: 6px;
+                    font-size: 10.5pt;
+                }
+                .enel-simp-table td {
+                    border: 1px solid #000;
+                    padding: 4px 7px;
+                    vertical-align: middle;
+                }
+            </style>
+
+            <div class="enel-simp-title">FORMULÁRIO DE SOLICITAÇÃO DE ACESSO PARA GERAÇÃO DISTRIBUÍDA</div>
+
+            <div class="enel-simp-sec">IDENTIFICAÇÃO DA UNIDADE CONSUMIDORA</div>
+            <table class="enel-simp-table">
+                <tr>
+                    <td style="width: 50%;"><strong>Código da UC:</strong> ${d.uc || ''}</td>
+                    <td style="width: 50%;"><strong>Classe:</strong> ${classeDesc}</td>
+                </tr>
+                <tr>
+                    <td colspan="2"><strong>Titular:</strong> ${d.clienteNome || ''}</td>
+                </tr>
+                <tr>
+                    <td><strong>CEP:</strong> ${cepFormatado}</td>
+                    <td><strong>Logradouro:</strong> ${d.endereco || ''}</td>
+                </tr>
+                <tr>
+                    <td><strong>Número:</strong> ${d.numero || '0'}</td>
+                    <td><strong>Complemento:</strong> ${d.complemento || ''}</td>
+                </tr>
+                <tr>
+                    <td><strong>Bairro:</strong> ${d.bairro || ''}</td>
+                    <td><strong>Cidade:</strong> ${d.cidade || ''}</td>
+                </tr>
+                <tr>
+                    <td colspan="2"><strong>E-mail:</strong> ${d.clienteEmail || ''}</td>
+                </tr>
+                <tr>
+                    <td><strong>Telefone 1:</strong> ${d.clienteTelefone || ''}</td>
+                    <td><strong>Telefone 2:</strong> ${d.clienteCelular || ''}</td>
+                </tr>
+                <tr>
+                    <td colspan="2"><strong>CPF/CNPJ:</strong> ${d.clienteCpf || ''}</td>
+                </tr>
+            </table>
+
+            <div class="enel-simp-sec">DADOS DA GERAÇÃO</div>
+            <table class="enel-simp-table">
+                <tr>
+                    <td style="width: 50%;"><strong>Potência instalada:</strong> ${potGeracaoKw}kW</td>
+                    <td style="width: 50%;"><strong>Tipo da geração:</strong> ${tipoGeracao}</td>
+                </tr>
+                <tr>
+                    <td><strong>Tipo de fonte de geração:</strong> ${fonteCurta}</td>
+                    <td><strong>Quantidade UCs que recebem crédito:</strong> 0</td>
+                </tr>
+                <tr>
+                    <td colspan="2"><strong>Data de implantação:</strong> ${dataFormatada}</td>
+                </tr>
+            </table>
+
+            <div class="enel-simp-sec">DADOS DA UNIDADE CONSUMIDORA</div>
+            <table class="enel-simp-table">
+                <tr>
+                    <td style="width: 50%;"><strong>Carga instalada:</strong> ${d.potenciaSistema || potGeracaoKw}kW</td>
+                    <td style="width: 50%;"><strong>Tensão atendimento:</strong> ${tensaoFmt}</td>
+                </tr>
+                <tr>
+                    <td><strong>Tipo conexão:</strong> ${conexaoCap}</td>
+                    <td><strong>Tipo ramal:</strong> ${d.tipoRamal || 'Aéreo'}</td>
+                </tr>
+                <tr>
+                    <td><strong>Corrente disjuntor:</strong> ${d.disjuntorEntrada || '32'}A</td>
+                    <td><strong>Subgrupo:</strong> ${classeSubgrupo}</td>
+                </tr>
+                <tr>
+                    <td colspan="2"><strong>Modalidade:</strong> Consumo Local</td>
+                </tr>
+                <tr>
+                    <td><strong>Ordenada UTM (m):</strong> ${d.latitude || ''}</td>
+                    <td><strong>Abscissa UTM (m):</strong> ${d.longitude || ''}</td>
+                </tr>
+            </table>
+
+            <div style="margin-top: 22px; line-height: 2.1; font-size: 10.8pt;">
+                <div><strong>Número da solicitação:</strong> ${d.solicitacaoNumero || ''}</div>
+                <div><strong>Nome/Procurador legal:</strong> ${d.clienteNome || ''}</div>
+                <div><strong>Telefone:</strong> ${d.clienteTelefone || ''}</div>
+                <div><strong>E-mail:</strong> ${d.clienteEmail || ''}</div>
+            </div>
+
+            <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-top: 52px; text-align: center; font-size: 10.5pt;">
+                <div style="width: 30%;">
+                    <div style="border-bottom: 1px solid #000; padding-bottom: 2px;">${localNome}</div>
+                    <div style="margin-top: 3px;">Local</div>
+                </div>
+                <div style="width: 22%;">
+                    <div style="border-bottom: 1px solid #000; padding-bottom: 2px;">${dataFormatada}</div>
+                    <div style="margin-top: 3px;">Data</div>
+                </div>
+                <div style="width: 42%;">
+                    <div style="border-bottom: 1px solid #000; padding-bottom: 2px;">&nbsp;</div>
+                    <div style="margin-top: 3px;">Assinatura</div>
+                </div>
+            </div>
+        </div>
+    `;
+}
+
+/**
  * Função principal geradora do Formulário de Acesso Enel
  * Seleciona automaticamente entre o modelo <= 10kW ou > 10kW baseado na Potência Nominal do Inversor
  */

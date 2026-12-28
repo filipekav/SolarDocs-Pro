@@ -888,3 +888,189 @@ function gerarEsquemaModulosInversorEntregaSVG(d) {
         </svg>
     `;
 }
+
+/**
+ * MODELO ENEL SIMPLIFICADO (5 PÁGINAS)
+ * Baseado fielmente no modelo oficial fornecido pela Enel Distribuição Ceará:
+ * "Projetos de Geração Distribuída - Memorial Descritivo"
+ */
+function gerarMemorialSimplificadoEnel(data) {
+    const d = data || {};
+    const clienteNome = (d.clienteNome || '').toUpperCase();
+    const cidade = d.cidade || (d.cidadeDoc ? d.cidadeDoc.split('-')[0].trim() : 'Pacajus');
+    const uf = (d.uf || 'CE').toUpperCase();
+    const cidadeUf = `${cidade} - ${uf}`;
+    const tipoFonte = d.tipoFonte || 'Solar Fotovoltaica';
+
+    const invQtd = Math.max(1, parseInt(d.inversorQtd, 10) || 1);
+    const invPotW = parseFloat(String(d.inversorPotencia || '6000').replace(',', '.')) || 6000;
+    const potInvUnitKw = (invPotW / 1000).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 2 });
+    const potInvTotalKw = ((invPotW * invQtd) / 1000).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 2 });
+
+    const modQtd = parseInt(d.moduloQtd, 10) || (parseInt(d.stringsQtd || 2, 10) * parseInt(d.modulosPorString || 8, 10)) || 16;
+    const modPotW = parseFloat(String(d.moduloPotencia || '600').replace(',', '.')) || 600;
+    const potModTotalKwp = ((modQtd * modPotW) / 1000).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    const cepIsUf = d.cep && d.cep.trim().length <= 2;
+    const cepFmt = cepIsUf ? '' : (d.cep || '');
+    const tipoConexao = (d.tipoConexao || 'MONOFÁSICA').toLowerCase();
+    const tensaoAtend = d.tensaoAtendimento || '220';
+    const disjEntrada = d.disjuntorEntrada || '32';
+    const potDisponibilizada = d.potenciaSistema || potInvTotalKw;
+
+    const figura1Html = d.imgCroquiLocalizacao
+        ? `<div style="text-align:center; margin: 12px 0;">
+               <img src="${d.imgCroquiLocalizacao}" alt="Localização da UC" style="max-width:100%; max-height:360px; border:1px solid #cbd5e1; border-radius:4px;">
+           </div>`
+        : ((typeof gerarPlantaSituacaoEmbutidaSVG === 'function')
+            ? `<div style="border:1px solid #cbd5e1; border-radius:6px; padding:8px; background:#fff; margin: 12px 0;">
+                   ${gerarPlantaSituacaoEmbutidaSVG(d, 0, 0, '100%', '330').replace('<svg ', '<svg style="max-height:330px; width:100%; display:block;" ')}
+               </div>`
+            : `<div style="border:1px dashed #94a3b8; padding:40px; text-align:center; color:#64748b; margin:12px 0;">[Inserir imagem de localização da UC]</div>`);
+
+    const placaSvg = (typeof gerarPlacaSinalizacaoSVG === 'function')
+        ? gerarPlacaSinalizacaoSVG()
+        : `<div style="border:2px solid #000; background:#facc15; padding:24px; text-align:center; font-weight:bold;">CUIDADO – RISCO DE CHOQUE ELÉTRICO – GERAÇÃO PRÓPRIA</div>`;
+
+    return `
+        <div class="memorial-wrapper">
+            <!-- PÁGINA 1: CAPA (MODELO ENEL) -->
+            <div class="doc-page memorial-page">
+                ${getHeaderHtml(1, d)}
+                <div class="memorial-body" style="display:flex; flex-direction:column; justify-content:space-between; min-height: 225mm; text-align:center;">
+                    <div style="margin-top: 25mm;">
+                        <p style="font-size: 13pt; color: #334155; font-weight: bold; margin-bottom: 12mm;">Projetos de Geração Distribuída</p>
+                        <h1 style="font-size: 24pt; color: #0f172a; margin-bottom: 6mm; letter-spacing: 0.5px;">Memorial Descritivo</h1>
+                        <h2 style="font-size: 16pt; color: #1e3a8a; border: none; margin-bottom: 14mm;">Geração Distribuída — ${potInvTotalKw} kW</h2>
+                        <p style="font-size: 11pt; color: #475569;">Sistema de Microgeração Distribuída Conectado à Rede da Enel Distribuição Ceará</p>
+                    </div>
+
+                    <div style="margin-bottom: 15mm; text-align:left; border-top: 1.5px solid #cbd5e1; padding-top: 14px; font-size: 11pt; line-height: 1.9;">
+                        <div><strong>Cliente:</strong> ${clienteNome || '---'}</div>
+                        <div><strong>Unidade Consumidora (UC):</strong> ${d.uc || '---'}</div>
+                        <div><strong>Cidade/UF:</strong> ${cidadeUf}</div>
+                        <div><strong>Responsável Técnico:</strong> ${d.tecnicoNome || '---'} — CFT/CRT: ${d.tecnicoRegistro || '---'}</div>
+                        <div><strong>Empresa:</strong> ${d.empresaNome || '---'} (CNPJ: ${d.empresaCnpj || '---'})</div>
+                    </div>
+                </div>
+                ${getFooterHtml(1)}
+            </div>
+
+            <!-- PÁGINA 2: SUMÁRIO -->
+            <div class="doc-page memorial-page">
+                ${getHeaderHtml(2, d)}
+                <div class="memorial-body">
+                    <h2 style="text-align:center; margin-bottom: 18px;">Sumário</h2>
+                    <div class="sumario-list">
+                        <div class="sumario-item main"><span>1 – Introdução</span><span class="dots"></span><span class="num">3</span></div>
+                        <div class="sumario-item main"><span>2 – Base técnica</span><span class="dots"></span><span class="num">3</span></div>
+                        <div class="sumario-item main"><span>3 – Responsabilidade técnica</span><span class="dots"></span><span class="num">3</span></div>
+                        <div class="sumario-item main"><span>4 – Dados da unidade consumidora</span><span class="dots"></span><span class="num">3</span></div>
+                        <div class="sumario-item main"><span>5 – Equipamentos utilizados</span><span class="dots"></span><span class="num">4</span></div>
+                        <div class="sumario-item main"><span>6 – Padrão de entrada de energia</span><span class="dots"></span><span class="num">4</span></div>
+                        <div class="sumario-item main"><span>7 – Sinalização de advertência</span><span class="dots"></span><span class="num">4</span></div>
+                    </div>
+                </div>
+                ${getFooterHtml(2)}
+            </div>
+
+            <!-- PÁGINA 3: ITENS 1, 2, 3 E 4 -->
+            <div class="doc-page memorial-page">
+                ${getHeaderHtml(3, d)}
+                <div class="memorial-body">
+                    <h2>1 – Introdução</h2>
+                    <p>Neste memorial descritivo apresentam-se os aspectos técnicos e legais de um sistema de geração de energia através de fonte <strong>${tipoFonte}</strong>, com potência nominal de geração de <strong>${potInvTotalKw} kW</strong>, a ser instalada em uma unidade consumidora conectada à rede da Enel Distribuição Ceará, na cidade de <strong>${cidadeUf}</strong>. Nos itens a seguir serão abordadas as características gerais do local da instalação e as características técnicas específicas do projeto.</p>
+
+                    <h2>2 – Base técnica</h2>
+                    <p>Para elaboração do projeto apresentado neste memorial tomou-se como base as seguintes normas e documentos técnicos:</p>
+                    <ul class="normas-list">
+                        <li>Resolução Normativa ANEEL nº 1.000/2021 e Lei nº 14.300/2022 (Marco Legal da Geração Distribuída);</li>
+                        <li>PRODIST – Procedimentos de Distribuição de Energia Elétrica no Sistema Elétrico Nacional (Módulo 3);</li>
+                        <li>ABNT NBR 5410 – Instalações Elétricas de Baixa Tensão;</li>
+                        <li>ABNT NBR 16690 – Instalações Elétricas de Arranjos Fotovoltaicos – Requisitos de Projeto;</li>
+                        <li>ABNT NBR 16274 – Sistemas Fotovoltaicos Conectados à Rede;</li>
+                        <li>Norma Técnica ENEL ETA-020 – Conexão de Acessante à Rede de Distribuição com Sistema de Compensação de Energia – Geração Distribuída.</li>
+                    </ul>
+
+                    <h2>3 – Responsabilidade técnica</h2>
+                    <ul class="normas-list">
+                        <li><strong>Responsável Técnico:</strong> ${d.tecnicoNome || '---'}</li>
+                        <li><strong>Registro Profissional (CFT/CRT):</strong> ${d.tecnicoRegistro || '---'} | <strong>CPF:</strong> ${d.tecnicoCpf || '---'}</li>
+                        <li><strong>TRT / ART:</strong> Anexa ao processo de solicitação de acesso.</li>
+                    </ul>
+
+                    <h2>4 – Dados da unidade consumidora</h2>
+                    <ul class="normas-list">
+                        <li><strong>Titular:</strong> ${clienteNome || '---'} (CPF/CNPJ: ${d.clienteCpf || '---'})</li>
+                        <li><strong>Nº da UC:</strong> ${d.uc || '---'}</li>
+                        <li><strong>Endereço:</strong> ${d.endereco || '---'}, Nº ${d.numero || 'S/N'}</li>
+                        <li><strong>Bairro:</strong> ${d.bairro || '---'}</li>
+                        <li><strong>CEP:</strong> ${cepFmt || '---'}</li>
+                        <li><strong>Cidade:</strong> ${cidadeUf}</li>
+                        <li><strong>Coordenadas geográficas:</strong> Latitude ${d.latitude || '---'}° | Longitude ${d.longitude || '---'}°</li>
+                        <li><strong>Potência disponibilizada à UC / Carga Instalada:</strong> ${potDisponibilizada} kW</li>
+                    </ul>
+                    <p>Apresenta-se na Figura 1 a localização da respectiva unidade consumidora onde será instalado o sistema de geração distribuída.</p>
+                </div>
+                ${getFooterHtml(3)}
+            </div>
+
+            <!-- PÁGINA 4: FIGURA 1 + ITENS 5, 6 E 7 -->
+            <div class="doc-page memorial-page">
+                ${getHeaderHtml(4, d)}
+                <div class="memorial-body">
+                    ${figura1Html}
+                    <div class="figure-caption">Figura 1 – Localização da UC onde será instalada a GD.</div>
+
+                    <h2>5 – Equipamentos utilizados</h2>
+                    <p>O sistema de microgeração fotovoltaica será composto pelos seguintes equipamentos principais:</p>
+                    <table class="memorial-table" style="margin-bottom: 10px;">
+                        <tr>
+                            <th style="width:24%;">Equipamento</th>
+                            <th style="width:12%; text-align:center;">Qtd.</th>
+                            <th style="width:24%;">Fabricante / Modelo</th>
+                            <th style="width:40%;">Especificações Principais</th>
+                        </tr>
+                        <tr>
+                            <td><strong>Módulo Fotovoltaico</strong></td>
+                            <td style="text-align:center;">${modQtd}</td>
+                            <td>${d.moduloMarca || '---'} / ${d.moduloModelo || '---'}</td>
+                            <td>Potência unitária: ${d.moduloPotencia || '600'} Wp | Total: <strong>${potModTotalKwp} kWp</strong> (${d.stringsQtd || 2} strings)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Inversor Interativo</strong></td>
+                            <td style="text-align:center;">${invQtd}</td>
+                            <td>${d.inversorMarca || '---'} / ${d.inversorModelo || '---'}</td>
+                            <td>Potência nominal: ${potInvUnitKw} kW | Total: <strong>${potInvTotalKw} kW</strong> | Saída: ${d.inversorVSaida || tensaoAtend}V (${d.inversorTipoSaida || d.tipoConexao || 'MONOFÁSICA'})</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Proteção CA (QSS)</strong></td>
+                            <td style="text-align:center;">1</td>
+                            <td>Disjuntor + DPS Classe II</td>
+                            <td>Disjuntor Curva ${d.curvaDisjuntorCA || 'C'} ${d.disjuntorCA || '32'}A | ${d.dpsCA || 'DPS Classe II 275V 20/40kA'}</td>
+                        </tr>
+                    </table>
+
+                    <h2>6 – Padrão de entrada de energia</h2>
+                    <p>O padrão de entrada de energia elétrica instalado na unidade consumidora possui um disjuntor geral de <strong>${disjEntrada} A</strong>. O tipo de conexão do cliente é <strong>${tipoConexao}</strong>, atendido pela tensão nominal de <strong>${tensaoAtend} V</strong>, com ramal de entrada do tipo <strong>${(d.tipoRamal || 'Aéreo').toLowerCase()}</strong>.</p>
+
+                    <h2>7 – Sinalização de advertência</h2>
+                    <p>Será instalada uma placa de advertência conforme especificação da norma da concessionária ENEL <em>Conexão de Acessante à Rede de Distribuição com Sistema de Compensação de Energia – Geração Distribuída ETA-020</em> com os seguintes dizeres: <strong>“CUIDADO – RISCO DE CHOQUE ELÉTRICO – GERAÇÃO PRÓPRIA”</strong>. A placa de advertência deverá ser confeccionada em PVC com espessura mínima de 1 mm e conforme modelo apresentado na Figura 2.</p>
+                </div>
+                ${getFooterHtml(4)}
+            </div>
+
+            <!-- PÁGINA 5: FIGURA 2 (PLACA DE ADVERTÊNCIA) -->
+            <div class="doc-page memorial-page">
+                ${getHeaderHtml(5, d)}
+                <div class="memorial-body" style="display:flex; flex-direction:column; justify-content:center; align-items:center; min-height: 200mm;">
+                    <div style="width: 100%; max-width: 480px; margin: 0 auto;">
+                        ${placaSvg}
+                    </div>
+                    <div class="figure-caption" style="margin-top: 14px;">Figura 2 – Placa de advertência de geração própria (Norma ENEL ETA-020).</div>
+                </div>
+                ${getFooterHtml(5)}
+            </div>
+        </div>
+    `;
+}

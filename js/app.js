@@ -7,8 +7,10 @@ document.addEventListener('DOMContentLoaded', () => {
     // Inicialização de Estado
     let currentView = 'dashboard'; // 'dashboard' | 'editor'
     let activeProjectId = ProjectStorage.getActiveId();
-    let activeDocType = 'diagrama'; // 'diagrama' | 'memorial' | 'formulario'
+    let activeDocType = 'diagrama'; // 'diagrama' | 'memorial' | 'formulario' | 'planta'
     let selectedPrancha = 'all'; // 'all', '1', '2', '3', '4', '5', '6'
+    let selectedMemorialModel = 'simplificado'; // 'simplificado' | 'completo'
+    let selectedFormularioModel = 'auto'; // 'auto' | 'simplificado'
     let searchQuery = '';
     let autoSaveTimeout = null;
     let projectToDeleteId = null;
@@ -746,6 +748,49 @@ document.addEventListener('DOMContentLoaded', () => {
         docForm.addEventListener('change', handleFormChange);
     }
 
+    // Conversor automático de Coordenadas Decimais (Google Maps) -> Graus, Minutos e Segundos (GMS)
+    function decimalToDMS(dec, isLat) {
+        const abs = Math.abs(dec);
+        const deg = Math.floor(abs);
+        const minFloat = (abs - deg) * 60;
+        const min = Math.floor(minFloat);
+        const sec = ((minFloat - min) * 60).toFixed(1);
+        const hemi = isLat ? (dec >= 0 ? 'N' : 'S') : (dec >= 0 ? 'E' : 'W');
+        return `${deg}°${String(min).padStart(2, '0')}'${sec.padStart(4, '0')}"${hemi}`;
+    }
+
+    const inputCoordGoogleMaps = document.getElementById('inputCoordGoogleMaps');
+    if (inputCoordGoogleMaps && docForm) {
+        inputCoordGoogleMaps.addEventListener('input', () => {
+            const raw = inputCoordGoogleMaps.value.trim();
+            const match = raw.match(/(-?\d+(?:[.,]\d+)?)\s*[,;\s]\s*(-?\d+(?:[.,]\d+)?)/);
+            if (!match) return;
+            const latNum = parseFloat(match[1].replace(',', '.'));
+            const lngNum = parseFloat(match[2].replace(',', '.'));
+            if (isNaN(latNum) || isNaN(lngNum)) return;
+
+            const elLat = docForm.querySelector('input[name="latitude"]');
+            const elLng = docForm.querySelector('input[name="longitude"]');
+            if (elLat) elLat.value = decimalToDMS(latNum, true);
+            if (elLng) elLng.value = decimalToDMS(lngNum, false);
+            handleFormChange();
+        });
+    }
+
+    // Botão rápido "Hoje" para Data do Projeto
+    const btnDataProjetoHoje = document.getElementById('btnDataProjetoHoje');
+    const inputDataProjeto = document.getElementById('inputDataProjeto');
+    if (btnDataProjetoHoje && inputDataProjeto) {
+        btnDataProjetoHoje.addEventListener('click', () => {
+            const now = new Date();
+            const y = now.getFullYear();
+            const m = String(now.getMonth() + 1).padStart(2, '0');
+            const d = String(now.getDate()).padStart(2, '0');
+            inputDataProjeto.value = `${y}-${m}-${d}`;
+            handleFormChange();
+        });
+    }
+
     // =========================================================================
     // UPLOAD, COMPRESSÃO E GESTÃO DE IMAGENS DO MEMORIAL
     // =========================================================================
@@ -927,22 +972,64 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         } else if (activeDocType === 'memorial') {
             if (badgeForm) badgeForm.style.display = 'none';
-            if (typeof gerarMemorialDescritivo === 'function') {
-                renderDocument(gerarMemorialDescritivo(data));
+            const memorialNavHTML = `
+                <div class="prancha-selector-bar">
+                    <strong style="font-size: 0.85rem; color: #333; margin-right: 0.4rem;">Modelo do Memorial:</strong>
+                    <button class="btn btn-sm ${selectedMemorialModel === 'simplificado' ? 'btn-primary' : 'btn-secondary'}" data-memorial-model="simplificado">📋 Enel Simplificado (5 págs.)</button>
+                    <button class="btn btn-sm ${selectedMemorialModel === 'completo' ? 'btn-primary' : 'btn-secondary'}" data-memorial-model="completo">📑 Técnico Completo (11 págs.)</button>
+                </div>
+            `;
+            let memHtml = '';
+            if (selectedMemorialModel === 'simplificado' && typeof gerarMemorialSimplificadoEnel === 'function') {
+                memHtml = gerarMemorialSimplificadoEnel(data);
+            } else if (typeof gerarMemorialDescritivo === 'function') {
+                memHtml = gerarMemorialDescritivo(data);
             }
+            renderDocument(memorialNavHTML + memHtml);
+            document.querySelectorAll('.prancha-selector-bar button[data-memorial-model]').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    selectedMemorialModel = e.currentTarget.getAttribute('data-memorial-model');
+                    updatePreview();
+                });
+            });
         } else if (activeDocType === 'formulario') {
-            if (badgeForm && typeof isFormularioSuperior10kW === 'function' && typeof calcularPotenciaNominalInversor === 'function') {
-                const calc = calcularPotenciaNominalInversor(data);
-                const isSup = isFormularioSuperior10kW(data, calc);
-                badgeForm.style.display = 'inline-flex';
-                badgeForm.className = `badge-form-model ${isSup ? 'badge-form-sup' : 'badge-form-sub'}`;
-                badgeForm.innerHTML = isSup 
-                    ? `⚡ Modelo: Superior a 10 kW (${calc.totalKwStr} kW)`
-                    : `📋 Modelo: Até 10 kW (${calc.totalKwStr} kW)`;
+            const formNavHTML = `
+                <div class="prancha-selector-bar">
+                    <strong style="font-size: 0.85rem; color: #333; margin-right: 0.4rem;">Modelo do Formulário:</strong>
+                    <button class="btn btn-sm ${selectedFormularioModel === 'auto' ? 'btn-primary' : 'btn-secondary'}" data-form-model="auto">📋 Padrão (Auto ≤10kW / &gt;10kW)</button>
+                    <button class="btn btn-sm ${selectedFormularioModel === 'simplificado' ? 'btn-primary' : 'btn-secondary'}" data-form-model="simplificado">📄 Simplificado Portal Enel</button>
+                </div>
+            `;
+            let formHtml = '';
+            if (selectedFormularioModel === 'simplificado' && typeof gerarFormularioAcessoSimplificadoEnel === 'function') {
+                if (badgeForm) {
+                    badgeForm.style.display = 'inline-flex';
+                    badgeForm.className = 'badge-form-model badge-form-sub';
+                    badgeForm.innerHTML = '📄 Modelo: Simplificado Portal Enel';
+                }
+                const calc = (typeof calcularPotenciaNominalInversor === 'function') ? calcularPotenciaNominalInversor(data) : null;
+                formHtml = gerarFormularioAcessoSimplificadoEnel(data, calc);
+            } else {
+                if (badgeForm && typeof isFormularioSuperior10kW === 'function' && typeof calcularPotenciaNominalInversor === 'function') {
+                    const calc = calcularPotenciaNominalInversor(data);
+                    const isSup = isFormularioSuperior10kW(data, calc);
+                    badgeForm.style.display = 'inline-flex';
+                    badgeForm.className = `badge-form-model ${isSup ? 'badge-form-sup' : 'badge-form-sub'}`;
+                    badgeForm.innerHTML = isSup
+                        ? `⚡ Modelo: Superior a 10 kW (${calc.totalKwStr} kW)`
+                        : `📋 Modelo: Até 10 kW (${calc.totalKwStr} kW)`;
+                }
+                if (typeof gerarFormularioAcesso === 'function') {
+                    formHtml = gerarFormularioAcesso(data);
+                }
             }
-            if (typeof gerarFormularioAcesso === 'function') {
-                renderDocument(gerarFormularioAcesso(data));
-            }
+            renderDocument(formNavHTML + formHtml);
+            document.querySelectorAll('.prancha-selector-bar button[data-form-model]').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    selectedFormularioModel = e.currentTarget.getAttribute('data-form-model');
+                    updatePreview();
+                });
+            });
         } else {
             if (badgeForm) badgeForm.style.display = 'none';
             // Visão Diagrama Elétrico (Suporta Pranchas 01 a 06)

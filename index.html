@@ -216,8 +216,12 @@
                             <label>Cidade <input type="text" name="cidade" value=""></label>
                             <label>UF <input type="text" name="uf" value="CE" maxlength="2"></label>
                             <label>CEP <input type="text" name="cep" placeholder="00000-000" value=""></label>
-                            <label>Latitude <input type="text" name="latitude" value=""></label>
-                            <label>Longitude <input type="text" name="longitude" value=""></label>
+                            <label class="full-width">Coordenadas Google Maps (Colar Lat, Long para converter em GMS)
+                                <input type="text" id="inputCoordGoogleMaps"
+                                    placeholder="Ex: -4.16924569118037, -38.47642096607788" autocomplete="off">
+                            </label>
+                            <label>Latitude (GMS) <input type="text" name="latitude" placeholder="Ex: 4°10'09.3&quot;S" value=""></label>
+                            <label>Longitude (GMS) <input type="text" name="longitude" placeholder="Ex: 38°28'35.1&quot;W" value=""></label>
 
                             <h3 class="full-width">Padrão de Entrada e Concessionária</h3>
                             <label>Nº da UC <input type="text" name="uc" value=""></label>
@@ -549,8 +553,14 @@
                             <label>CPF do Técnico <input type="text" name="tecnicoCpf" value="104.152.573-79"></label>
                             <label>Registro (CFT/CRT) <input type="text" name="tecnicoRegistro"
                                     value="2605536652"></label>
-                            <label class="full-width">Data do Projeto <input type="date" name="dataProjeto"
-                                    value="2026-07-20"></label>
+                            <label class="full-width">Data do Projeto
+                                <div class="input-with-button">
+                                    <input type="date" name="dataProjeto" id="inputDataProjeto" value="2026-07-20">
+                                    <button type="button" class="btn btn-secondary btn-sm" id="btnDataProjetoHoje" title="Definir para a data de hoje">
+                                        📅 Hoje
+                                    </button>
+                                </div>
+                            </label>
 
                             <!-- Logotipo da Empresa -->
                             <h3 class="full-width" style="margin-top: 1rem;">Logotipo da Empresa</h3>
